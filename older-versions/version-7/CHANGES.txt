@@ -1,0 +1,34 @@
+Live Spectrum Transcriber - simple changes
+
+Version 7
+We added college PDF answers.
+
+- Upload PDF option is added in Questions & Answers tab.
+- AI searches the uploaded PDF first.
+- If answer is found in PDF, answer text is green.
+- If answer is generated from outside PDF, answer text is red.
+- Live Captions text size now matches Live Transcript text size.
+- Transcription is grouped by date.
+- Date is big and highlighted only on top of each date group.
+- Time is shown with each line.
+- Version 6 was saved in older-versions/version-6 before this update.
+
+Version 6
+We made the dashboard more clear.
+
+- Live Transcript tab now shows only transcription.
+- Questions & Answers tab shows only highlighted questions and answers.
+- Transcript + Q&A tab shows both together.
+- Live Captions tab shows big captions that keep writing continuously.
+- You can choose one text file on your MacBook.
+- After choosing it once, transcript lines, questions, and answers save into that local file live.
+- A browser backup is also kept, so text can be restored if Chrome closes.
+- Version 5 was saved in older-versions/version-5 before this update.
+
+Version 5
+- Chrome Gemini Nano became the main AI.
+- Gemini Nano works without an API key.
+- Gemini API key stayed only as backup for Hindi or mixed questions.
+- Questions starting with words like "So" or "Students, tell me" started getting detected.
+- Same question asked again started reusing the old answer.
+- One-word incomplete answers started getting retried.
