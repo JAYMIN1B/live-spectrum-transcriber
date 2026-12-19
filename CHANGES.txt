@@ -1,5 +1,20 @@
 Live Spectrum Transcriber - simple changes
 
+Version 8
+We made it more automatic and more futuristic.
+
+- Upload now supports PDF, PPTX, PPT, TXT, and XML.
+- AI searches uploaded study files first.
+- Green answer means answer came from uploaded file.
+- Red answer means answer came from outside uploaded files.
+- Auto-save folder setting moved to Settings, not Live Transcript.
+- Choose Documents folder once. Desktop is second choice.
+- Every Start listening creates a new text file.
+- Files are saved like Live Spectrum Transcriber / date / Start listening 1 - time.txt.
+- Browser backup restore is also in Settings.
+- UI is now more modern, futuristic, and technological.
+- Version 7 was saved in older-versions/version-7 before this update.
+
 Version 7
 We added college PDF answers.
 

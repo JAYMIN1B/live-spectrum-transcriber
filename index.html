@@ -141,6 +141,26 @@
   .alert b{color:var(--amber)}
   .foot{margin-top:16px;color:var(--muted);font-size:13px;line-height:1.6}
   .foot code{font-family:var(--mono);font-size:12.5px;background:var(--chip);padding:1px 6px;border-radius:5px}
+  /* Version 8 futuristic UI */
+  body{background:
+    radial-gradient(circle at 82% -10%,rgba(0,229,255,.20),transparent 34%),
+    radial-gradient(circle at 8% 105%,rgba(139,92,246,.20),transparent 36%),
+    linear-gradient(135deg,#030711 0%,#07111f 48%,#03140f 100%)}
+  .sidebar,.transport,.card,.setting-box,.qa-card,.pdf-bar,.autosave-bar{
+    background:linear-gradient(145deg,rgba(13,27,45,.88),rgba(5,18,24,.92));
+    border-color:rgba(0,229,255,.24);
+    box-shadow:0 0 0 1px rgba(0,229,255,.05),0 18px 55px rgba(0,0,0,.42),0 0 34px rgba(0,229,255,.06);
+    backdrop-filter:blur(14px)}
+  .brand{background:linear-gradient(90deg,#eaffff,#00e5ff 48%,#2ee6a8);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .brand span{color:transparent}
+  .tab{border-radius:14px;transition:.18s ease}
+  .tab:hover{transform:translateX(3px);background:rgba(0,229,255,.08)}
+  .tab.active{background:linear-gradient(90deg,rgba(0,229,255,.24),rgba(46,230,168,.10));border-color:rgba(0,229,255,.65);color:#bffcff;box-shadow:0 0 22px rgba(0,229,255,.16)}
+  .rec-btn{background:linear-gradient(90deg,#00e5ff,#2ee6a8);box-shadow:0 0 28px rgba(0,229,255,.28)}
+  .ghost{border-color:rgba(0,229,255,.28);background:rgba(8,25,38,.78)}
+  .ghost:hover{border-color:rgba(0,229,255,.65);box-shadow:0 0 18px rgba(0,229,255,.14)}
+  #transcript,#combinedTranscript,.caption-stage{background:linear-gradient(160deg,rgba(3,12,24,.96),rgba(3,20,18,.96));border-color:rgba(0,229,255,.22)}
+  .date-heading{background:linear-gradient(90deg,rgba(0,229,255,.22),rgba(46,230,168,.10));border-color:rgba(0,229,255,.55);color:#bffcff}
   body.locked .wrap{display:none}
   #accessGate{display:none;min-height:100vh;place-items:center;padding:20px;background:radial-gradient(circle at top,#12352f 0,#0c0f0e 55%)}
   body.locked #accessGate{display:grid}
@@ -167,7 +187,7 @@
 <div class="wrap">
   <aside class="sidebar">
     <div class="brand">Live Spectrum<br><span>Transcriber</span></div>
-    <div class="brand-sub">Version 7 · Real-time AI captioning</div>
+    <div class="brand-sub">Version 8 · Real-time AI captioning</div>
     <nav class="tabs" aria-label="Dashboard tabs">
       <button class="tab active" type="button" data-tab="transcriptPanel">Live Transcript</button>
       <button class="tab" type="button" data-tab="qaPanel">Questions &amp; Answers</button>
@@ -307,12 +327,6 @@
         <button class="ghost" id="clearBtn" type="button">Clear</button>
       </div>
       <div class="t-meta" id="tMeta">0 words · 0 lines</div>
-      <div class="autosave-bar">
-        <button class="ghost" id="chooseAutosaveBtn" type="button">Choose auto-save file</button>
-        <button class="ghost" id="resumeAutosaveBtn" type="button" style="display:none">Resume auto-save</button>
-        <button class="ghost" id="restoreBackupBtn" type="button" style="display:none">Restore browser backup</button>
-        <span class="autosave-status" id="autosaveStatus">Auto-save file: not chosen yet.</span>
-      </div>
       <div id="transcript" aria-live="polite"></div>
       <p class="note">This tab shows only transcription. Questions and answers are in the separate Questions &amp; Answers tab. You can click into the transcript and fix any word by hand.</p>
     </section>
@@ -321,12 +335,12 @@
       <h2>Questions &amp; Answers</h2>
       <p class="sub">Only detected highlighted questions and their English AI answers appear here.</p>
       <div class="pdf-bar">
-        <input id="pdfUpload" type="file" accept="application/pdf,.pdf" multiple hidden>
-        <button class="ghost" id="uploadPdfBtn" type="button">Upload PDF</button>
-        <button class="ghost" id="clearPdfBtn" type="button" style="display:none">Remove PDF</button>
-        <span class="pdf-status" id="pdfStatus">No PDF uploaded. AI will answer normally.</span>
+        <input id="pdfUpload" type="file" accept="application/pdf,.pdf,.pptx,.ppt,.txt,.xml,text/plain,application/xml,text/xml,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.ms-powerpoint" multiple hidden>
+        <button class="ghost" id="uploadPdfBtn" type="button">Upload PDF / PPTX / PPT / TXT / XML</button>
+        <button class="ghost" id="clearPdfBtn" type="button" style="display:none">Remove uploaded files</button>
+        <span class="pdf-status" id="pdfStatus">No study file uploaded. AI will answer normally.</span>
       </div>
-      <p class="note">Green answer = found from uploaded PDF. Red answer = generated from outside the PDF.</p>
+      <p class="note">Green answer = found from uploaded PDF/PPTX/PPT/TXT/XML. Red answer = generated from outside uploaded files.</p>
       <div id="qaList"><p class="note">No questions detected yet.</p></div>
     </section>
 
@@ -357,8 +371,8 @@
       <p class="sub">Speech, spectrum detail, and AI answer preferences.</p>
       <div class="settings-grid">
         <div class="setting-box"><h3>Speech &amp; spectrum</h3><div id="settingsControls"></div></div>
-        <div class="setting-box"><h3>Local auto-save</h3><p class="note">Choose a text file in the Live Transcript tab once. After that, transcript lines, questions, and AI answers save into that local file live.</p></div>
-        <div class="setting-box"><h3>AI answers</h3><p class="note">Version 7 uses Chrome built-in Gemini Nano first, without an API key. Your Gemini API key is only a fallback and stays only in this browser.</p><p class="note" id="nanoStatus">Checking Chrome Gemini Nano…</p><div id="settingsAiControls"><button class="ghost" id="enableNanoBtn" type="button">Download / Enable Gemini Nano</button> </div></div>
+        <div class="setting-box"><h3>Local auto-save folder</h3><p class="note">Choose your Documents folder once. Desktop is the second choice. After that, every Start listening creates a new text file inside Live Spectrum Transcriber / date folder.</p><div class="autosave-bar"><button class="ghost" id="chooseAutosaveBtn" type="button">Choose Documents folder</button><button class="ghost" id="resumeAutosaveBtn" type="button" style="display:none">Resume auto-save</button><button class="ghost" id="restoreBackupBtn" type="button" style="display:none">Restore browser backup</button><span class="autosave-status" id="autosaveStatus">Auto-save folder: not chosen yet.</span></div></div>
+        <div class="setting-box"><h3>AI answers</h3><p class="note">Version 8 uses Chrome built-in Gemini Nano first, without an API key. Your Gemini API key is only a fallback and stays only in this browser.</p><p class="note" id="nanoStatus">Checking Chrome Gemini Nano…</p><div id="settingsAiControls"><button class="ghost" id="enableNanoBtn" type="button">Download / Enable Gemini Nano</button> </div></div>
       </div>
     </section>
   </div>
@@ -754,9 +768,9 @@
     var context=lines.slice(Math.max(0,index-2),index).map(function(l){return l.text;}).join("\n");
     if(pdfChunks && pdfChunks.length){
       var excerpts=pdfChunks.map(function(chunk,i){
-        return "[PDF excerpt "+(i+1)+" | "+chunk.file+" | page "+chunk.page+"]\n"+chunk.text;
+        return "[Study-file excerpt "+(i+1)+" | "+chunk.file+" | page "+chunk.page+"]\n"+chunk.text;
       }).join("\n\n");
-      return answerInstruction()+"\n\nAnswer ONLY from the uploaded PDF excerpts below. Do not use outside knowledge. If the excerpts do not contain the answer, reply exactly: NOT_FOUND_IN_PDF\n\nTeacher question:\n"+question+"\n\nUploaded PDF excerpts:\n"+excerpts;
+      return answerInstruction()+"\n\nAnswer ONLY from the uploaded study-file excerpts below. Do not use outside knowledge. If the excerpts do not contain the answer, reply exactly: NOT_FOUND_IN_PDF\n\nTeacher question:\n"+question+"\n\nUploaded study-file excerpts:\n"+excerpts;
     }
     return answerInstruction()+"\n\nThe teacher may speak Hindi, English, or mixed Hindi-English. Understand the question and answer only the question. Use the context only if it helps. Never stop after one word.\n\nContext:\n"+(context||"(none)")+"\n\nQuestion:\n"+question;
   }
@@ -875,8 +889,8 @@
     var status=$("pdfStatus");
     if(status){
       status.textContent=message || (pdfChunks.length
-        ? "PDF ready: "+pdfFiles.join(", ")+" · "+pdfChunks.length+" searchable parts. AI searches PDF first."
-        : "No PDF uploaded. AI will answer normally.");
+        ? "Study files ready: "+pdfFiles.join(", ")+" · "+pdfChunks.length+" searchable parts. AI searches uploaded files first."
+        : "No study file uploaded. AI will answer normally.");
     }
     var clearBtn=$("clearPdfBtn");
     if(clearBtn) clearBtn.style.display=pdfChunks.length?"":"none";
@@ -902,6 +916,56 @@
         updatePdfUi();
       }
     }).catch(function(){});
+  }
+  function extractPptxFile(file){
+    return import("https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm").then(function(module){
+      var JSZip=module.default||module;
+      return file.arrayBuffer().then(function(buffer){ return JSZip.loadAsync(buffer); });
+    }).then(function(zip){
+      var slideNames=Object.keys(zip.files).filter(function(name){return /^ppt\/slides\/slide\d+\.xml$/.test(name);})
+        .sort(function(a,b){return parseInt(a.match(/\d+/)[0],10)-parseInt(b.match(/\d+/)[0],10);});
+      var chunks=[];
+      return slideNames.reduce(function(chain,name,index){
+        return chain.then(function(){
+          updatePdfUi("Reading "+file.name+" · slide "+(index+1)+" of "+slideNames.length+"…");
+          return zip.file(name).async("string").then(function(xml){
+            var doc=new DOMParser().parseFromString(xml,"application/xml");
+            var texts=Array.from(doc.getElementsByTagNameNS("*","t")).map(function(node){return node.textContent;});
+            chunks=chunks.concat(splitPdfText(file.name,index+1,texts.join(" ")));
+          });
+        });
+      },Promise.resolve()).then(function(){return chunks;});
+    });
+  }
+  function extractTextFile(file){
+    return file.text().then(function(text){
+      if(/\.xml$/i.test(file.name)){
+        var doc=new DOMParser().parseFromString(text,"application/xml");
+        text=doc.documentElement ? doc.documentElement.textContent : text.replace(/<[^>]+>/g," ");
+      }
+      return splitPdfText(file.name,1,text);
+    });
+  }
+  function extractOldPptFile(file){
+    return file.arrayBuffer().then(function(buffer){
+      var bytes=new Uint8Array(buffer);
+      var utf16="";
+      for(var i=0;i+1<bytes.length;i+=2){
+        var code=bytes[i]|(bytes[i+1]<<8);
+        utf16+=(code>=32 && code!==65533) ? String.fromCharCode(code) : "\n";
+      }
+      var ascii="";
+      for(var j=0;j<bytes.length;j++) ascii+=(bytes[j]>=32 && bytes[j]<=126) ? String.fromCharCode(bytes[j]) : "\n";
+      var readable=(utf16.length>ascii.length?utf16:ascii).split(/\n+/).filter(function(part){return part.trim().length>=4;}).join(" ");
+      return splitPdfText(file.name,1,readable);
+    });
+  }
+  function extractStudyFile(file){
+    if(/\.pdf$/i.test(file.name)) return extractPdfFile(file);
+    if(/\.pptx$/i.test(file.name)) return extractPptxFile(file);
+    if(/\.ppt$/i.test(file.name)) return extractOldPptFile(file);
+    if(/\.(txt|xml)$/i.test(file.name)) return extractTextFile(file);
+    return Promise.reject(new Error("Only PDF, PPTX, PPT, TXT, and XML are supported."));
   }
   function extractPdfFile(file){
     return file.arrayBuffer().then(function(buffer){
@@ -930,18 +994,18 @@
   $("pdfUpload").addEventListener("change",function(event){
     var files=Array.from(event.target.files||[]);
     if(!files.length) return;
-    updatePdfUi("Reading PDF…");
+    updatePdfUi("Reading uploaded file…");
     var allChunks=[];
     var names=[];
     files.reduce(function(chain,file){
       return chain.then(function(){
-        return extractPdfFile(file).then(function(chunks){
+        return extractStudyFile(file).then(function(chunks){
           if(chunks.length){ names.push(file.name); allChunks=allChunks.concat(chunks); }
         });
       });
     },Promise.resolve()).then(function(){
       if(!allChunks.length){
-        updatePdfUi("No readable text found in that PDF. It may be scanned images and needs OCR.");
+        updatePdfUi("No readable text found in that file. Scanned PDF/images may need OCR; old PPT extraction is best-effort.");
         return;
       }
       pdfChunks=allChunks;
@@ -949,7 +1013,7 @@
       updatePdfUi();
       return savePdfChunks();
     }).catch(function(err){
-      updatePdfUi("Could not read PDF: "+(err && err.message ? err.message : "please try another PDF."));
+      updatePdfUi("Could not read file: "+(err && err.message ? err.message : "please try another file."));
     }).then(function(){ event.target.value=""; });
   });
   $("clearPdfBtn").addEventListener("click",function(){
@@ -1011,15 +1075,15 @@
     }
     var work;
     if(matchedPdfChunks.length){
-      line.answer="Searching uploaded PDF first…";
+      line.answer="Searching uploaded files first…";
       line.answerKind="pdf";
-      line.pdfSource=matchedPdfChunks.map(function(chunk){return chunk.file+" page "+chunk.page;}).filter(function(v,i,a){return a.indexOf(v)===i;}).join(", ");
+      line.pdfSource=matchedPdfChunks.map(function(chunk){return chunk.file+" page/slide "+chunk.page;}).filter(function(v,i,a){return a.indexOf(v)===i;}).join(", ");
       renderTranscript("");
       work=runAi(buildPrompt(index,question,matchedPdfChunks)).then(function(answer){
         if((answer||"").trim()==="NOT_FOUND_IN_PDF"){
           line.answerKind="outside";
           line.pdfSource="";
-          line.answer="Not found in uploaded PDF. Generating outside answer…";
+          line.answer="Not found in uploaded files. Generating outside answer…";
           renderTranscript("");
           return runAi(null);
         }
@@ -1099,8 +1163,8 @@
     if(!line.answer) return "";
     var kindClass=line.answerKind==="pdf" ? " pdf-answer" : (line.answerKind==="outside" ? " outside-answer" : "");
     var label=line.answerKind==="pdf"
-      ? "AI answer from PDF"+(line.pdfSource?" ("+escapeHtml(line.pdfSource)+")":"")
-      : (line.answerKind==="outside" ? "AI answer outside PDF" : "AI answer"+(line.answerSource?" ("+escapeHtml(line.answerSource)+")":""));
+      ? "AI answer from uploaded file"+(line.pdfSource?" ("+escapeHtml(line.pdfSource)+")":"")
+      : (line.answerKind==="outside" ? "AI answer outside uploaded files" : "AI answer"+(line.answerSource?" ("+escapeHtml(line.answerSource)+")":""));
     return '<div class="ai-answer'+kindClass+(line.aiState==="error"?' error':'')+'"><b>'+label+':</b> '+escapeHtml(line.answer)+'</div>';
   }
   function renderTranscript(interim){
@@ -1168,16 +1232,16 @@
   transcriptEl.contentEditable="true";
   transcriptEl.setAttribute("spellcheck","false");
 
-  function plainText(){
+  function plainText(sourceLines){
     var out=[];
     var lastDate="";
-    lines.forEach(function(l){
+    (sourceLines||lines).forEach(function(l){
       var key=dateKey(l);
       if(key!==lastDate){ out.push(dateHeading(l)); lastDate=key; }
       var line="["+lineTime(l)+"] "+(isQuestion(l.text)?"[Question] ":"")+l.text;
       if(l.answer && (l.aiState==="done" || l.aiState==="duplicate")){
-        var label=l.answerKind==="pdf" ? "AI answer from PDF"+(l.pdfSource?" ("+l.pdfSource+")":"")
-          : (l.answerKind==="outside" ? "AI answer outside PDF" : "AI answer"+(l.answerSource?" ("+l.answerSource+")":""));
+        var label=l.answerKind==="pdf" ? "AI answer from uploaded file"+(l.pdfSource?" ("+l.pdfSource+")":"")
+          : (l.answerKind==="outside" ? "AI answer outside uploaded files" : "AI answer"+(l.answerSource?" ("+l.answerSource+")":""));
         line+="\n"+label+": "+l.answer;
       }
       out.push(line);
@@ -1187,6 +1251,9 @@
   /* ---------- live local file auto-save ---------- */
   var BROWSER_BACKUP_KEY="live-spectrum-transcriber-browser-backup-v6";
   var autosaveHandle=null;
+  var autosaveRootHandle=null;
+  var autosaveSessionStartIndex=0;
+  var autosaveSessionName="";
   var autosaveReady=false;
   var autosaveTimer=null;
   var autosaveWriting=false;
@@ -1194,8 +1261,8 @@
   var lastAutosaveText="";
   function setAutosaveStatus(text){ var el=$("autosaveStatus"); if(el) el.textContent=text; }
   function autosaveText(){
-    var body=plainText();
-    return "Live Spectrum Transcriber\nVersion 7\nSaved automatically from Chrome\n\n"+(body||"No transcript yet.")+"\n";
+    var body=plainText(lines.slice(autosaveSessionStartIndex));
+    return "Live Spectrum Transcriber\nVersion 8\n"+(autosaveSessionName||"Start listening")+"\nSaved automatically from Chrome\n\n"+(body||"No transcript yet.")+"\n";
   }
   function openAutosaveDb(){
     return new Promise(function(resolve,reject){
@@ -1214,7 +1281,8 @@
       return new Promise(function(resolve,reject){
         var tx=db.transaction("handles",mode);
         var store=tx.objectStore("handles");
-        var request=mode==="readwrite" ? store.put(value,"autosaveFile") : store.get("autosaveFile");
+        var key=arguments[2]||"autosaveFile";
+        var request=mode==="readwrite" ? store.put(value,key) : store.get(key);
         request.onsuccess=function(){ resolve(request.result); };
         request.onerror=function(){ reject(request.error); };
         tx.oncomplete=function(){ db.close(); };
@@ -1234,12 +1302,12 @@
     });
   }
   function checkAutosavePermission(requestPermission){
-    if(!autosaveHandle) return Promise.resolve(false);
+    if(!autosaveRootHandle) return Promise.resolve(false);
     var options={mode:"readwrite"};
-    var first=autosaveHandle.queryPermission ? autosaveHandle.queryPermission(options) : Promise.resolve("granted");
+    var first=autosaveRootHandle.queryPermission ? autosaveRootHandle.queryPermission(options) : Promise.resolve("granted");
     return first.then(function(state){
       if(state==="granted") return true;
-      if(requestPermission && autosaveHandle.requestPermission) return autosaveHandle.requestPermission(options).then(function(next){return next==="granted";});
+      if(requestPermission && autosaveRootHandle.requestPermission) return autosaveRootHandle.requestPermission(options).then(function(next){return next==="granted";});
       return false;
     }).catch(function(){return false;});
   }
@@ -1251,7 +1319,7 @@
       if(restoreBtn && lines.length) restoreBtn.style.display="none";
     }catch(e){}
     if(!autosaveHandle || !autosaveReady) return Promise.resolve(false);
-    if(!lines.length && !allowEmpty) return Promise.resolve(false);
+    if(lines.length<=autosaveSessionStartIndex && !allowEmpty) return Promise.resolve(false);
     if(!force && text===lastAutosaveText) return Promise.resolve(true);
     if(autosaveWriting){ autosaveQueued=true; return Promise.resolve(false); }
     autosaveWriting=true;
@@ -1264,7 +1332,7 @@
     }).catch(function(err){
       autosaveReady=false;
       $("resumeAutosaveBtn").style.display="";
-      setAutosaveStatus("Auto-save paused. Press Resume auto-save or choose the file again.");
+      setAutosaveStatus("Auto-save paused. Press Resume auto-save or choose the Documents folder again in Settings.");
       return false;
     }).then(function(result){
       autosaveWriting=false;
@@ -1276,39 +1344,66 @@
     clearTimeout(autosaveTimer);
     autosaveTimer=setTimeout(function(){ writeAutosaveFile(!!force,!!allowEmpty); },force?50:300);
   }
-  function rememberAutosaveHandle(handle){
-    autosaveHandle=handle;
+  function rememberAutosaveFolder(handle){
+    autosaveRootHandle=handle;
     return checkAutosavePermission(true).then(function(granted){
       autosaveReady=granted;
       $("resumeAutosaveBtn").style.display=granted?"none":"";
       if(granted){
-        setAutosaveStatus("Auto-save: ON — "+handle.name);
-        return idbHandle("readwrite",handle).catch(function(){}).then(function(){ return writeAutosaveFile(true); });
+        setAutosaveStatus("Auto-save folder ready: "+handle.name+". Every Start listening will create a new dated text file.");
+        return idbHandle("readwrite",handle,"autosaveFolder").catch(function(){});
       }
-      setAutosaveStatus("Auto-save file chosen: "+handle.name+". Press Resume auto-save to allow writing.");
+      setAutosaveStatus("Folder chosen: "+handle.name+". Press Resume auto-save to allow writing.");
       return false;
     });
   }
+  function createSessionAutosaveFile(){
+    autosaveSessionStartIndex=lines.length;
+    autosaveHandle=null;
+    lastAutosaveText="";
+    if(!autosaveRootHandle || !autosaveReady){
+      setAutosaveStatus("Auto-save folder not ready. Choose Documents folder once in Settings.");
+      return Promise.resolve(false);
+    }
+    var now=new Date();
+    var dateFolder=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");
+    var counterKey="live-spectrum-start-counter-"+dateFolder;
+    var number=1;
+    try{ number=(parseInt(localStorage.getItem(counterKey)||"0",10)||0)+1; localStorage.setItem(counterKey,String(number)); }catch(e){}
+    var timeStamp=String(now.getHours()).padStart(2,"0")+"-"+String(now.getMinutes()).padStart(2,"0")+"-"+String(now.getSeconds()).padStart(2,"0");
+    autosaveSessionName="Start listening "+number+" - "+timeStamp;
+    return autosaveRootHandle.getDirectoryHandle("Live Spectrum Transcriber",{create:true})
+      .then(function(appFolder){ return appFolder.getDirectoryHandle(dateFolder,{create:true}); })
+      .then(function(dayFolder){ return dayFolder.getFileHandle(autosaveSessionName+".txt",{create:true}); })
+      .then(function(fileHandle){
+        autosaveHandle=fileHandle;
+        setAutosaveStatus("Auto-save: ON — Live Spectrum Transcriber/"+dateFolder+"/"+fileHandle.name);
+        return writeAutosaveFile(true,true);
+      }).catch(function(){
+        autosaveReady=false;
+        $("resumeAutosaveBtn").style.display="";
+        setAutosaveStatus("Could not create auto-save file. Choose Documents folder again in Settings.");
+        return false;
+      });
+  }
   $("chooseAutosaveBtn").addEventListener("click",function(){
-    if(!window.showSaveFilePicker){
-      setAutosaveStatus("This browser cannot auto-save to a local file. Use Chrome, or use Download .txt.");
+    if(!window.showDirectoryPicker){
+      setAutosaveStatus("This browser cannot choose a local folder. Use Chrome on your MacBook.");
       return;
     }
-    var stamp=new Date().toISOString().slice(0,19).replace(/[:T]/g,"-");
-    window.showSaveFilePicker({
-      suggestedName:"live-transcript-"+stamp+".txt",
-      types:[{description:"Text file",accept:{"text/plain":[".txt"]}}]
-    }).then(rememberAutosaveHandle).catch(function(err){
-      if(err && err.name!=="AbortError") setAutosaveStatus("Could not choose auto-save file. Try again.");
-    });
+    window.showDirectoryPicker({id:"live-spectrum-transcriber",mode:"readwrite",startIn:"documents"})
+      .then(rememberAutosaveFolder)
+      .catch(function(err){
+        if(err && err.name!=="AbortError") setAutosaveStatus("Could not choose folder. Choose Documents first, or Desktop as second choice.");
+      });
   });
   $("resumeAutosaveBtn").addEventListener("click",function(){
-    if(!autosaveHandle){ $("chooseAutosaveBtn").click(); return; }
+    if(!autosaveRootHandle){ $("chooseAutosaveBtn").click(); return; }
     checkAutosavePermission(true).then(function(granted){
       autosaveReady=granted;
       $("resumeAutosaveBtn").style.display=granted?"none":"";
-      if(granted && lines.length) writeAutosaveFile(true);
-      else if(!granted) setAutosaveStatus("Chrome did not allow writing to "+autosaveHandle.name+". Choose the file again.");
+      if(granted) setAutosaveStatus("Auto-save folder ready: "+autosaveRootHandle.name+". Press Start listening to create a new file.");
+      else setAutosaveStatus("Chrome did not allow writing to "+autosaveRootHandle.name+". Choose Documents folder again.");
     });
   });
   $("restoreBackupBtn").addEventListener("click",function(){
@@ -1323,43 +1418,27 @@
     }catch(e){}
   });
   loadPdfChunks();
-  (function loadAutosaveHandle(){
+  (function loadAutosaveFolder(){
     try{
       var backup=JSON.parse(localStorage.getItem(BROWSER_BACKUP_KEY)||"[]");
       if(Array.isArray(backup) && backup.length) $("restoreBackupBtn").style.display="";
     }catch(e){}
-    if(!window.showSaveFilePicker){
-      setAutosaveStatus("Auto-save needs Chrome local-file support. Download .txt still works.");
+    if(!window.showDirectoryPicker){
+      setAutosaveStatus("Auto-save folder needs Chrome local-folder support.");
       return;
     }
-    idbHandle("readonly").then(function(handle){
+    idbHandle("readonly",null,"autosaveFolder").then(function(handle){
       if(!handle) return;
-      autosaveHandle=handle;
+      autosaveRootHandle=handle;
       return checkAutosavePermission(false).then(function(granted){
         autosaveReady=granted;
         $("resumeAutosaveBtn").style.display=granted?"none":"";
         setAutosaveStatus(granted
-          ? "Auto-save: ON — "+handle.name
-          : "Auto-save file remembered: "+handle.name+". Press Resume auto-save once.");
-        if(granted && lines.length) writeAutosaveFile(true);
+          ? "Auto-save folder ready: "+handle.name+". Every Start listening creates a new dated file."
+          : "Auto-save folder remembered: "+handle.name+". Press Resume auto-save once in Settings.");
       });
     }).catch(function(){});
   })();
-
-  $("copyBtn").addEventListener("click",function(){
-    var txt=plainText(); if(!txt) return;
-    if(navigator.clipboard) navigator.clipboard.writeText(txt);
-    $("copyBtn").textContent="Copied ✓";
-    setTimeout(function(){$("copyBtn").textContent="Copy text";},1600);
-  });
-  $("downloadBtn").addEventListener("click",function(){
-    var txt=plainText(); if(!txt) return;
-    var blob=new Blob([txt],{type:"text/plain"});
-    var a=document.createElement("a");
-    a.href=URL.createObjectURL(blob); a.download="transcript.txt"; a.click();
-    setTimeout(function(){URL.revokeObjectURL(a.href);},4000);
-  });
-  $("clearBtn").addEventListener("click",function(){ lines=[]; try{localStorage.removeItem(BROWSER_BACKUP_KEY);}catch(e){} lastAutosaveText=""; renderTranscript(""); scheduleAutosave(true,true); });
 
   /* ---------- dashboard tabs ---------- */
   document.querySelectorAll(".tab").forEach(function(tab){
@@ -1478,6 +1557,7 @@
       gateNode.connect(recDest);
 
       running=true; startAt=Date.now();
+      createSessionAutosaveFile();
       applySettings(true);
       setRunningUI();
       statusEl.innerHTML="Listening · sample rate <b>"+audioCtx.sampleRate.toLocaleString()+" Hz</b> · raw capture, no browser noise-cancelling";

@@ -58,3 +58,11 @@ Frequency filtering reduces fan rumble and hiss, but cannot fully remove student
 - Live Captions uses the same normal text size as Live Transcript.
 - Transcript is grouped under big highlighted date headings, with time on each line.
 - Version 6 is preserved in `older-versions/version-6/`.
+
+
+## Version 8
+- Study-file upload supports PDF, PPTX, PPT (best-effort text extraction), TXT, and XML.
+- Auto-save controls moved to Settings. Choose Documents once (Desktop second choice); every Start creates `Live Spectrum Transcriber/YYYY-MM-DD/Start listening N - HH-MM-SS.txt` and saves live.
+- Browser backup restore is in Settings.
+- Futuristic glass/neon UI.
+- Version 7 is preserved in `older-versions/version-7/`.
