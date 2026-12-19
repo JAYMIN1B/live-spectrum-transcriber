@@ -1,0 +1,1344 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Live Spectrum Transcriber</title>
+<style>
+  button, select, input:not([type="checkbox"],[type="radio"]) { min-height: 2.25rem; }
+  body { padding-bottom: max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)); }
+</style>
+<style>
+  :root{
+    --bg:#070b0d; --panel:#10181b; --panel2:#151f23; --ink:#e8f2ef; --muted:#94a8a2;
+    --line:#24363b; --accent:#16c7a5; --accent-ink:#03110d; --amber:#e0a23a; --red:#e05a5a;
+    --scope:#101613; --scope-grid:rgba(180,220,200,.14); --scope-text:#9db8a8;
+    --raw:rgba(160,175,165,.45); --live:#2ee6a8; --cut:rgba(226,84,84,.16);
+    --chip:#1b292e; --shadow:0 18px 50px rgba(0,0,0,.28);
+    --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0c0f0e; --panel:#141917; --panel2:#191f1c; --ink:#e7ede8; --muted:#97a49b;
+      --line:#2a332e; --accent:#1fae8a; --accent-ink:#06110d; --amber:#e09543; --red:#e05a5a;
+      --scope:#0a0e0c; --chip:#202824; --shadow:none;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(circle at 75% -10%,#123b35 0,transparent 34%),radial-gradient(circle at 0 100%,#102a33 0,transparent 30%),var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1440px;margin:0 auto;padding:18px;display:grid;grid-template-columns:248px minmax(0,1fr);gap:18px;align-items:start}
+  .main-area{min-width:0}
+  .sidebar{position:sticky;top:18px;background:linear-gradient(180deg,rgba(22,199,165,.13),transparent 42%),var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:var(--shadow)}
+  .brand{font-size:24px;font-weight:800;line-height:1.15;margin-bottom:6px}.brand span{color:var(--accent)}
+  .brand-sub{color:var(--muted);font-size:11px;letter-spacing:.14em;text-transform:uppercase;margin-bottom:24px}
+  .tabs{display:grid;gap:8px}.tab{width:100%;text-align:left;border:1px solid transparent;background:transparent;color:var(--ink);border-radius:12px;padding:13px 14px;font:650 15px var(--sans);cursor:pointer}
+  .tab:hover{background:var(--chip)}.tab.active{background:linear-gradient(90deg,rgba(22,199,165,.22),rgba(22,199,165,.05));border-color:rgba(22,199,165,.55);color:#7ff0d4}
+  .panel{display:none}.panel.active{display:block}
+  .qa-card{background:color-mix(in srgb,var(--amber) 13%,var(--panel2));border:1px solid var(--amber);border-radius:14px;padding:15px;margin-bottom:12px}
+  .autosave-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
+  .autosave-status{color:var(--muted);font-size:14px}
+  .caption-stage{min-height:55vh;display:grid;place-items:center;text-align:center;padding:32px;border:1px solid var(--line);border-radius:18px;background:#050807}
+  .caption-text{max-width:1000px;font-size:clamp(34px,6vw,72px);font-weight:750;line-height:1.18;color:#f4fff9}
+  .caption-previous{max-width:900px;margin-bottom:22px;font-size:clamp(20px,3vw,34px);line-height:1.3;color:#8fae9c}
+  .settings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+  .setting-box{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:16px}
+  @media(max-width:820px){.wrap{grid-template-columns:1fr}.sidebar{position:static}.tabs{grid-template-columns:repeat(2,1fr)}}
+
+  /* transport bar */
+  .transport{display:flex;flex-wrap:wrap;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:var(--shadow)}
+  .rec-btn{display:inline-flex;align-items:center;gap:10px;border:0;border-radius:999px;background:var(--accent);color:var(--accent-ink);font:600 16px var(--sans);padding:12px 24px;cursor:pointer;min-height:48px}
+  .rec-btn .dot{width:12px;height:12px;border-radius:50%;background:currentColor;flex:none}
+  .rec-btn.live{background:var(--red);color:#fff}
+  .rec-btn.live .dot{animation:pulse 1.2s ease-in-out infinite}
+  @keyframes pulse{50%{opacity:.25}}
+  @media (prefers-reduced-motion:reduce){.rec-btn.live .dot{animation:none}}
+  .status{font:500 13px var(--mono);color:var(--muted)}
+  .status b{color:var(--ink)}
+  .transport .spacer{flex:1}
+  label.fld{display:flex;flex-direction:column;gap:3px;font:600 11px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  select,input[type=number]{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:7px 10px;font:500 14px var(--sans)}
+  .ghost{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:9px 16px;font:600 14px var(--sans);cursor:pointer}
+  .ghost:disabled{opacity:.45;cursor:default}
+  .ghost.on{border-color:var(--accent);color:var(--accent)}
+
+  .grid{display:block;margin-top:16px}
+  @media (max-width:880px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:var(--shadow)}
+  .card h2{margin:0 0 4px;font-size:17px;letter-spacing:-.01em}
+  .card .sub{margin:0 0 14px;color:var(--muted);font-size:13.5px;line-height:1.45}
+
+  /* scope */
+  .scope-wrap{background:var(--scope);border-radius:12px;padding:10px 10px 4px;position:relative}
+  canvas#scope{width:100%;height:300px;display:block}
+  @media (max-width:560px){canvas#scope{height:220px}}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;padding:8px 4px 8px;font:500 12px var(--mono);color:var(--scope-text)}
+  .legend .sw{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
+  .readouts{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+  @media (max-width:560px){.readouts{grid-template-columns:repeat(2,1fr)}}
+  .ro{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:9px 12px}
+  .ro .k{font:600 10.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+  .ro .v{font:600 19px var(--mono);margin-top:2px;white-space:nowrap}
+  .ro .v small{font-size:12px;color:var(--muted);font-weight:500}
+  .gate-open{color:var(--accent)} .gate-closed{color:var(--amber)}
+
+  /* presets */
+  .presets{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 4px}
+  .preset{border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:999px;padding:8px 15px;font:600 13.5px var(--sans);cursor:pointer;min-height:38px}
+  .preset.active{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+
+  /* sliders */
+  .ctl{margin-top:18px}
+  .ctl-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .ctl-head label{font:600 14.5px var(--sans)}
+  .ctl-head .hint{color:var(--muted);font-size:12.5px}
+  .ctl-val{display:flex;align-items:center;gap:6px;font:600 13px var(--mono);color:var(--muted)}
+  .ctl-val input{width:92px;text-align:right;font-family:var(--mono);padding:5px 8px}
+  input[type=range]{width:100%;height:36px;accent-color:var(--accent);cursor:pointer;margin:2px 0 0}
+  .scale{display:flex;justify-content:space-between;font:500 11px var(--mono);color:var(--muted);margin-top:-4px}
+  .passband{margin-top:16px;background:var(--chip);border-radius:11px;padding:11px 14px;font:500 13.5px var(--mono);line-height:1.55}
+  .passband b{color:var(--accent)}
+  .note{margin-top:12px;color:var(--muted);font-size:13px;line-height:1.55}
+  .note b{color:var(--ink)}
+
+  /* transcript */
+  .t-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .t-head h2{margin:0;flex:1}
+  .t-meta{font:500 12.5px var(--mono);color:var(--muted);margin:6px 0 12px}
+  #transcript{background:var(--panel2);border:1px solid var(--line);border-radius:12px;min-height:340px;max-height:56vh;overflow:auto;padding:16px;font-size:17px;line-height:1.65}
+  #transcript:empty::before{content:"Press Start listening and speak. Your words will appear here live, line by line, with the time each line started.";color:var(--muted);font-size:15px}
+  .line{margin:0 0 12px}
+  .line .ts{font:600 12px var(--mono);color:var(--accent);margin-right:9px;vertical-align:2px}
+  .line.question{background:color-mix(in srgb,var(--amber) 16%,var(--panel2));border:1px solid var(--amber);border-radius:11px;padding:10px 12px}
+  .q-badge{display:inline-block;background:var(--amber);color:#fff;border-radius:999px;padding:2px 8px;margin-right:8px;font:700 11px var(--sans);letter-spacing:.04em;text-transform:uppercase;vertical-align:2px}
+  .ai-answer{margin-top:9px;border-top:1px solid var(--line);padding-top:8px;font-size:15.5px;line-height:1.55;white-space:pre-wrap}
+  .ai-answer b{color:var(--accent)}
+  .ai-answer.error{color:var(--red)}
+  #interim{color:var(--muted);font-style:italic}
+  #interim.question{font-style:normal}
+  .ai-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+  .ai-status{color:var(--muted);font-size:12.5px}
+  dialog#aiSettings{border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);width:min(520px,calc(100vw - 32px));padding:20px;box-shadow:var(--shadow)}
+  dialog#aiSettings::backdrop{background:rgba(0,0,0,.45)}
+  dialog#aiSettings h3{margin:0 0 6px;font-size:19px}
+  dialog#aiSettings label{display:block;font:600 13px var(--sans);margin-top:14px}
+  dialog#aiSettings input,dialog#aiSettings select,dialog#aiSettings textarea{width:100%;margin-top:6px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:9px 10px;font:500 14px var(--sans)}
+  dialog#aiSettings textarea{min-height:92px;resize:vertical}
+  .dialog-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:18px}
+  .t-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .alert{display:none;margin-top:16px;border:1px solid var(--amber);border-radius:12px;padding:13px 15px;font-size:14px;line-height:1.55;background:var(--panel)}
+  .alert.show{display:block}
+  .alert b{color:var(--amber)}
+  .foot{margin-top:16px;color:var(--muted);font-size:13px;line-height:1.6}
+  .foot code{font-family:var(--mono);font-size:12.5px;background:var(--chip);padding:1px 6px;border-radius:5px}
+  body.locked .wrap{display:none}
+  #accessGate{display:none;min-height:100vh;place-items:center;padding:20px;background:radial-gradient(circle at top,#12352f 0,#0c0f0e 55%)}
+  body.locked #accessGate{display:grid}
+  .access-card{width:min(420px,100%);background:#141917;border:1px solid #2a332e;border-radius:20px;padding:28px;box-shadow:0 20px 60px rgba(0,0,0,.35);color:#e7ede8}
+  .access-card h1{margin:0 0 8px;font-size:26px}
+  .access-card p{margin:0 0 20px;color:#97a49b;line-height:1.55}
+  .access-card label{display:block;font:600 13px var(--sans);margin-bottom:7px}
+  .access-card input{width:100%;background:#191f1c;color:#e7ede8;border:1px solid #2a332e;border-radius:11px;padding:12px 13px;font:600 18px var(--mono);letter-spacing:.18em;text-align:center}
+  .access-card button{width:100%;margin-top:14px;border:0;border-radius:999px;background:#1fae8a;color:#06110d;padding:13px 18px;font:700 16px var(--sans);cursor:pointer}
+  #accessError{display:none;margin-top:12px;color:#ff8a8a;font-size:14px;text-align:center}
+</style>
+</head>
+<body class="locked">
+<section id="accessGate" aria-labelledby="accessTitle">
+  <form class="access-card" id="accessForm">
+    <h1 id="accessTitle">Live Spectrum Transcriber</h1>
+    <p>Enter the access key to open this dashboard.</p>
+    <label for="accessKey">Access key</label>
+    <input id="accessKey" type="password" inputmode="numeric" autocomplete="current-password" autofocus>
+    <button type="submit">Open dashboard</button>
+    <div id="accessError" role="alert">Wrong access key. Try again.</div>
+  </form>
+</section>
+<div class="wrap">
+  <aside class="sidebar">
+    <div class="brand">Live Spectrum<br><span>Transcriber</span></div>
+    <div class="brand-sub">Version 6 · Real-time AI captioning</div>
+    <nav class="tabs" aria-label="Dashboard tabs">
+      <button class="tab active" type="button" data-tab="transcriptPanel">Live Transcript</button>
+      <button class="tab" type="button" data-tab="qaPanel">Questions &amp; Answers</button>
+      <button class="tab" type="button" data-tab="combinedPanel">Transcript + Q&amp;A</button>
+      <button class="tab" type="button" data-tab="captionsPanel">Live Captions</button>
+      <button class="tab" type="button" data-tab="spectrumPanel">Spectrum</button>
+      <button class="tab" type="button" data-tab="settingsPanel">Settings</button>
+    </nav>
+  </aside>
+  <main class="main-area">
+  <div class="transport">
+    <button id="toggle" class="rec-btn" type="button"><span class="dot"></span><span id="toggleLabel">Start listening</span></button>
+    <div class="status" id="status">Microphone off · <b>20 Hz – 20 kHz</b> full spectrum ready</div>
+    <div class="spacer"></div>
+    <label class="fld">Speech language
+      <select id="lang">
+        <option value="en-IN" selected>English (India)</option>
+        <option value="en-US">English (US)</option>
+        <option value="en-GB">English (UK)</option>
+        <option value="hi-IN">Hindi / Hindi-English mix</option>
+        <option value="gu-IN">Gujarati</option>
+      </select>
+    </label>
+    <label class="fld">Spectrum detail (FFT)
+      <select id="fft">
+        <option value="4096">4,096 · fast</option>
+        <option value="8192">8,192</option>
+        <option value="16384" selected>16,384 · fine</option>
+        <option value="32768">32,768 · finest</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="alert" id="alert" role="alert"></div>
+
+  <div class="grid">
+    <!-- SPECTRUM + CONTROLS -->
+    <section class="card panel" id="spectrumPanel">
+      <h2>Wide spectrum — every frequency, live</h2>
+      <p class="sub">The full hearing range, <b>20 Hz to 20,000 Hz</b>, on a log scale so the voice range gets room. Grey is the raw microphone; green is what remains after your cuts. Red shading is the part you have cut off.</p>
+
+      <div class="scope-wrap">
+        <canvas id="scope" aria-label="Live frequency spectrum from 20 hertz to 20 kilohertz"></canvas>
+        <div class="legend">
+          <span><span class="sw" style="background:var(--raw)"></span>raw mic</span>
+          <span><span class="sw" style="background:var(--live)"></span>after your cuts</span>
+          <span><span class="sw" style="background:rgba(226,84,84,.55)"></span>cut off</span>
+          <span id="peakLegend">peak: —</span>
+        </div>
+      </div>
+
+      <div class="readouts">
+        <div class="ro"><div class="k">Level</div><div class="v" id="roLevel">— <small>dB</small></div></div>
+        <div class="ro"><div class="k">Loudest frequency</div><div class="v" id="roPeak">— <small>Hz</small></div></div>
+        <div class="ro"><div class="k">Noise gate</div><div class="v" id="roGate">—</div></div>
+        <div class="ro"><div class="k">Session</div><div class="v" id="roTime">00:00</div></div>
+      </div>
+
+      <div class="presets" id="presets" role="group" aria-label="Frequency presets">
+        <button class="preset" type="button" data-preset="classroom">Classroom · Teacher focus</button>
+        <button class="preset active" type="button" data-preset="full">Full spectrum</button>
+        <button class="preset" type="button" data-preset="voice">Voice focus</button>
+        <button class="preset" type="button" data-preset="speaker">Speaker only (tight)</button>
+        <button class="preset" type="button" data-preset="room">Cut room noise</button>
+      </div>
+
+      <div class="ctl">
+        <div class="ctl-head">
+          <label for="lowCut">Low cut — remove everything below</label>
+          <span class="ctl-val"><input type="number" id="lowCutNum" min="20" max="1000" step="5" value="20" aria-label="Low cut in hertz"> Hz</span>
+        </div>
+        <input type="range" id="lowCut" min="0" max="1000" step="1" value="0">
+        <div class="scale"><span>20 Hz · rumble, fan, traffic</span><span>voice starts ~85 Hz</span><span>1,000 Hz</span></div>
+        <div class="hint" style="color:var(--muted);font-size:12.5px;margin-top:4px">Raise this to kill fan hum, AC rumble, desk thumps and traffic. Too high and the voice turns thin.</div>
+      </div>
+
+      <div class="ctl">
+        <div class="ctl-head">
+          <label for="highCut">High cut — remove everything above</label>
+          <span class="ctl-val"><input type="number" id="highCutNum" min="1000" max="20000" step="100" value="20000" aria-label="High cut in hertz"> Hz</span>
+        </div>
+        <input type="range" id="highCut" min="0" max="1000" step="1" value="1000">
+        <div class="scale"><span>1,000 Hz</span><span>speech clarity 2–6 kHz</span><span>20,000 Hz · hiss</span></div>
+        <div class="hint" style="color:var(--muted);font-size:12.5px;margin-top:4px">Lower this to remove hiss, whistles and harsh high noise. Below ~6,000 Hz speech starts sounding muffled.</div>
+      </div>
+
+      <div class="ctl">
+        <div class="ctl-head">
+          <label for="gate">Noise gate — mute anything quieter than</label>
+          <span class="ctl-val"><input type="number" id="gateNum" min="-80" max="-15" step="1" value="-80" aria-label="Noise gate threshold in decibels"> dB</span>
+        </div>
+        <input type="range" id="gate" min="-80" max="-15" step="1" value="-80">
+        <div class="scale"><span>−80 dB · gate off</span><span>−45 dB · typical room</span><span>−15 dB · only loud, close speech</span></div>
+        <div class="hint" style="color:var(--muted);font-size:12.5px;margin-top:4px">This is your “only the speaker” tool: set it just above the room noise, and background sounds between words are muted. Speak, watch the Level readout, and put the gate a few dB below your voice.</div>
+      </div>
+
+      <div class="ctl">
+        <div class="ctl-head">
+          <label for="gain">Gain — filtered volume</label>
+          <span class="ctl-val"><input type="number" id="gainNum" min="0" max="300" step="5" value="100" aria-label="Gain percent"> %</span>
+        </div>
+        <input type="range" id="gain" min="0" max="300" step="1" value="100">
+        <div class="scale"><span>0%</span><span>100% · unchanged</span><span>300% · boost a quiet speaker</span></div>
+      </div>
+
+      <div class="passband" id="passband"></div>
+
+      <p class="note"><b>Honest limit:</b> frequency cuts remove rumble below the voice and hiss above it, and the gate mutes quiet background between words. But another person speaking in the same voice range (roughly 85–8,000 Hz) cannot be removed by frequency alone — no filter can tell two voices apart. Getting the MacBook closer to the speaker helps more than any slider.</p>
+      <p class="note">Your cuts shape the spectrum, the filtered recording below, and the monitor. The live text engine listens to the microphone directly, so keep the room quiet for the cleanest transcript.</p>
+
+      <div class="passband" style="font-family:var(--sans);font-size:14px">
+        <b style="color:var(--ink)">Classroom setup — get the teacher, lose the fan and chatter</b>
+        <ol style="margin:8px 0 2px;padding-left:20px;line-height:1.65">
+          <li><b>Sit near the front.</b> Halving the distance to the teacher makes their voice far louder than students behind you — no filter beats this.</li>
+          <li><b>Point the mic at the teacher.</b> A directional (cardioid) USB mic aimed forward rejects sound from the sides and back, where classmates sit.</li>
+          <li><b>Keep the mic away from students and the fan</b> — not on a shared desk edge, not under the ceiling fan's airflow.</li>
+          <li>Use the <b>Classroom · Teacher focus</b> preset, then watch the Level readout: set the noise gate just above the fan/chatter level and just below the teacher's voice.</li>
+          <li>If chatter still breaks through, raise the gate a few dB and the gain together — quiet nearby talk gets muted, the boosted teacher stays.</li>
+        </ol>
+      </div>
+      <p class="note"><b>This is a prototype.</b> Fan noise sits mostly below the voice, so the low cut removes much of it. Student chatter is human voice in the same range as the teacher, so frequency filtering and the gate can only reduce it — not fully remove it — and the browser's speech engine may hear the raw mic rather than the filtered stream. The stronger next step is a local Mac app with AI denoise and speaker isolation, which can learn one voice and suppress the rest.</p>
+
+      <div class="t-actions">
+        <button class="ghost" id="monitorBtn" type="button" disabled>Hear filtered sound</button>
+        <button class="ghost" id="recBtn" type="button" disabled>Record filtered audio</button>
+        <a class="ghost" id="recDownload" href="#" download="filtered-audio.webm" style="display:none;text-decoration:none;align-items:center">Download recording</a>
+      </div>
+      <p class="note" id="monitorNote">Use headphones for “Hear filtered sound” — through speakers it will feed back into the mic.</p>
+    </section>
+
+    <!-- TRANSCRIPT -->
+    <section class="card panel active" id="transcriptPanel">
+      <div class="t-head">
+        <h2>Live transcript</h2>
+        <button class="ghost" id="copyBtn" type="button">Copy text</button>
+        <button class="ghost" id="downloadBtn" type="button">Download .txt</button>
+        <button class="ghost" id="clearBtn" type="button">Clear</button>
+      </div>
+      <div class="t-meta" id="tMeta">0 words · 0 lines</div>
+      <div class="autosave-bar">
+        <button class="ghost" id="chooseAutosaveBtn" type="button">Choose auto-save file</button>
+        <button class="ghost" id="resumeAutosaveBtn" type="button" style="display:none">Resume auto-save</button>
+        <button class="ghost" id="restoreBackupBtn" type="button" style="display:none">Restore browser backup</button>
+        <span class="autosave-status" id="autosaveStatus">Auto-save file: not chosen yet.</span>
+      </div>
+      <div id="transcript" aria-live="polite"></div>
+      <p class="note">This tab shows only transcription. Questions and answers are in the separate Questions &amp; Answers tab. You can click into the transcript and fix any word by hand.</p>
+    </section>
+
+    <section class="card panel" id="qaPanel">
+      <h2>Questions &amp; Answers</h2>
+      <p class="sub">Only detected highlighted questions and their English AI answers appear here.</p>
+      <div id="qaList"><p class="note">No questions detected yet.</p></div>
+    </section>
+
+    <section class="card panel" id="combinedPanel">
+      <h2>Transcript + Q&amp;A</h2>
+      <p class="sub">Full live transcription together with highlighted questions and AI answers.</p>
+      <div class="ai-bar">
+        <button class="ghost" id="autoAnswerBtn" type="button" aria-pressed="false">Auto-answer: OFF</button>
+        <button class="ghost" id="aiSettingsBtn" type="button">AI settings</button>
+        <span class="ai-status" id="aiStatus">Questions are highlighted. Auto-answer is off.</span>
+      </div>
+      <div id="combinedTranscript" aria-live="polite"></div>
+    </section>
+
+    <section class="card panel" id="captionsPanel">
+      <h2>Live Captions</h2>
+      <p class="sub">Big captions that keep writing continuously as speech is heard.</p>
+      <div class="caption-stage">
+        <div>
+          <div class="caption-previous" id="captionPrevious"></div>
+          <div class="caption-text" id="captionText">Press Start listening</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card panel" id="settingsPanel">
+      <h2>Settings &amp; Preferences</h2>
+      <p class="sub">Speech, spectrum detail, and AI answer preferences.</p>
+      <div class="settings-grid">
+        <div class="setting-box"><h3>Speech &amp; spectrum</h3><div id="settingsControls"></div></div>
+        <div class="setting-box"><h3>Local auto-save</h3><p class="note">Choose a text file in the Live Transcript tab once. After that, transcript lines, questions, and AI answers save into that local file live.</p></div>
+        <div class="setting-box"><h3>AI answers</h3><p class="note">Version 6 uses Chrome built-in Gemini Nano first, without an API key. Your Gemini API key is only a fallback and stays only in this browser.</p><p class="note" id="nanoStatus">Checking Chrome Gemini Nano…</p><div id="settingsAiControls"><button class="ghost" id="enableNanoBtn" type="button">Download / Enable Gemini Nano</button> </div></div>
+      </div>
+    </section>
+  </div>
+
+  <dialog id="aiSettings" aria-labelledby="aiSettingsTitle">
+    <h3 id="aiSettingsTitle">AI answer settings</h3>
+    <p class="note" style="margin-top:0">Chrome Gemini Nano runs on this MacBook and needs no API key. Your optional Gemini API key and preferences are saved only in this browser and are not uploaded to GitHub. The API fallback is used when Nano is unavailable or the question is Hindi / Hindi-English mixed.</p>
+    <label for="aiProvider">AI provider</label>
+    <select id="aiProvider">
+      <option value="auto" selected>Auto — Gemini Nano first, API fallback</option>
+      <option value="nano">Chrome Gemini Nano only (no API key)</option>
+      <option value="api">Gemini API only</option>
+    </select>
+    <label for="geminiKey">Gemini API key (fallback only)</label>
+    <input id="geminiKey" type="password" autocomplete="off" placeholder="Paste your Gemini API key">
+    <label for="answerStyle">Answer style</label>
+    <select id="answerStyle">
+      <option value="short">Short answer</option>
+      <option value="easy" selected>Easy answer</option>
+      <option value="detailed">Detailed answer</option>
+      <option value="custom">My custom prompt</option>
+    </select>
+    <label for="customPrompt">Custom prompt</label>
+    <textarea id="customPrompt" placeholder="Example: Answer in simple English with one example."></textarea>
+    <p class="note">Answers are always requested in English, even when the question is Hindi or mixed Hindi-English.</p>
+    <div class="dialog-actions">
+      <button class="ghost" id="removeKeyBtn" type="button">Remove saved key</button>
+      <button class="ghost" id="cancelAiSettingsBtn" type="button">Cancel</button>
+      <button class="ghost on" id="saveAiSettingsBtn" type="button">Save settings</button>
+    </div>
+  </dialog>
+
+  <p class="foot"><b>On your MacBook:</b> open this page in <b>Chrome</b> for the best live transcription (Safari support is partial), press <b>Start listening</b>, and allow microphone access when asked. If the mic is blocked inside an app window, open the page in Chrome directly and check <code>System Settings → Privacy &amp; Security → Microphone</code>. The spectrum and filters run on your machine; speech-to-text uses your browser’s built-in engine. If Auto-answer is ON, English questions are answered on this MacBook by Chrome Gemini Nano when available; Hindi/mixed questions or Nano failures use your Gemini API key fallback if you saved one.</p>
+  </main>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var expected="87883862ad38b9e63859898bc30fb38242c8342ca26fbb56445da79a813295bf";
+  function unlock(){ document.body.classList.remove("locked"); }
+  try{ if(sessionStorage.getItem("live-spectrum-access")==="unlocked") unlock(); }catch(e){}
+  document.getElementById("accessForm").addEventListener("submit",function(ev){
+    ev.preventDefault();
+    var value=document.getElementById("accessKey").value.trim();
+    var bytes=new TextEncoder().encode("live-spectrum-access:"+value);
+    crypto.subtle.digest("SHA-256",bytes).then(function(buffer){
+      var hash=Array.from(new Uint8Array(buffer)).map(function(b){return b.toString(16).padStart(2,"0");}).join("");
+      if(hash===expected){
+        try{ sessionStorage.setItem("live-spectrum-access","unlocked"); }catch(e){}
+        unlock();
+      }else{
+        document.getElementById("accessError").style.display="block";
+        document.getElementById("accessKey").select();
+      }
+    });
+  });
+})();
+</script>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var toggleBtn=$("toggle"), toggleLabel=$("toggleLabel"), statusEl=$("status"), alertEl=$("alert");
+  var canvas=$("scope"), ctx=canvas.getContext("2d");
+  var transcriptEl=$("transcript");
+
+  /* ---------- state ---------- */
+  var running=false, startAt=0, timer=null;
+  var audioCtx=null, stream=null, source=null;
+  var rawAnalyser=null, filtAnalyser=null, highpass=null, lowpass=null, gainNode=null, gateNode=null, monitorGain=null;
+  var rafId=null, recorder=null, recChunks=[], recDest=null, monitoring=false;
+  var recognition=null, wantRecognition=false, recognitionActive=false, recognitionRestartTimer=null;
+  var lines=[]; // {t: seconds, text}
+
+  var settings={ low:20, high:20000, gate:-80, gain:100 };
+
+  /* ---------- helpers ---------- */
+  function fmtHz(h){ return h>=1000 ? (Math.round(h/100)/10).toString().replace(/\.0$/,"")+" kHz" : Math.round(h)+" Hz"; }
+  function fmtClock(s){ s=Math.max(0,Math.floor(s)); var m=Math.floor(s/60), r=s%60; return (m<10?"0":"")+m+":"+(r<10?"0":"")+r; }
+  function showAlert(html){ alertEl.innerHTML=html; alertEl.classList.add("show"); }
+  function hideAlert(){ alertEl.classList.remove("show"); }
+  // log slider mapping: position 0..1000 -> Hz in [min,max]
+  function posToHz(pos,min,max){ return Math.round(min*Math.pow(max/min,pos/1000)); }
+  function hzToPos(hz,min,max){ return Math.round(1000*Math.log(hz/min)/Math.log(max/min)); }
+
+  /* ---------- controls ---------- */
+  var lowSlider=$("lowCut"), highSlider=$("highCut"), gateSlider=$("gate"), gainSlider=$("gain");
+  var lowNum=$("lowCutNum"), highNum=$("highCutNum"), gateNum=$("gateNum"), gainNum=$("gainNum");
+
+  function applySettings(fromPreset){
+    if(settings.low>settings.high-200) settings.low=settings.high-200;
+    lowSlider.value=hzToPos(settings.low,20,1000);
+    highSlider.value=hzToPos(settings.high,1000,20000);
+    gateSlider.value=settings.gate; gainSlider.value=settings.gain;
+    lowNum.value=settings.low; highNum.value=settings.high;
+    gateNum.value=settings.gate; gainNum.value=settings.gain;
+    if(audioCtx){
+      var t=audioCtx.currentTime;
+      highpass.frequency.setTargetAtTime(settings.low,t,0.02);
+      lowpass.frequency.setTargetAtTime(settings.high,t,0.02);
+      gainNode.gain.setTargetAtTime(settings.gain/100,t,0.02);
+    }
+    var cutLow = settings.low>20 ? "cutting below <b>"+fmtHz(settings.low)+"</b>" : "nothing cut at the bottom";
+    var cutHigh = settings.high<20000 ? "cutting above <b>"+fmtHz(settings.high)+"</b>" : "nothing cut at the top";
+    var gateTxt = settings.gate<=-79 ? "gate <b>off</b> (everything passes)" : "gate mutes below <b>"+settings.gate+" dB</b>";
+    $("passband").innerHTML="Passing <b>"+fmtHz(settings.low)+" – "+fmtHz(settings.high)+"</b> · "+cutLow+" · "+cutHigh+" · "+gateTxt+" · gain <b>"+settings.gain+"%</b>";
+    if(!fromPreset){
+      var btns=document.querySelectorAll(".preset");
+      for(var i=0;i<btns.length;i++) btns[i].classList.remove("active");
+    }
+    drawScope(); // reflect cut shading immediately, even before mic starts
+  }
+
+  lowSlider.addEventListener("input",function(){ settings.low=posToHz(+lowSlider.value,20,1000); applySettings(); });
+  highSlider.addEventListener("input",function(){ settings.high=posToHz(+highSlider.value,1000,20000); applySettings(); });
+  gateSlider.addEventListener("input",function(){ settings.gate=+gateSlider.value; applySettings(); });
+  gainSlider.addEventListener("input",function(){ settings.gain=+gainSlider.value; applySettings(); });
+  lowNum.addEventListener("change",function(){ settings.low=Math.min(1000,Math.max(20,+lowNum.value||20)); applySettings(); });
+  highNum.addEventListener("change",function(){ settings.high=Math.min(20000,Math.max(1000,+highNum.value||20000)); applySettings(); });
+  gateNum.addEventListener("change",function(){ settings.gate=Math.min(-15,Math.max(-80,+gateNum.value||-80)); applySettings(); });
+  gainNum.addEventListener("change",function(){ settings.gain=Math.min(300,Math.max(0,+gainNum.value||0)); applySettings(); });
+
+  var PRESETS={
+    classroom:{low:100, high:7000, gate:-40, gain:160},
+    full:   {low:20,  high:20000, gate:-80, gain:100},
+    voice:  {low:80,  high:8000,  gate:-48, gain:120},
+    speaker:{low:120, high:6500,  gate:-38, gain:140},
+    room:   {low:150, high:7000,  gate:-42, gain:120}
+  };
+  $("presets").addEventListener("click",function(e){
+    var b=e.target.closest(".preset"); if(!b) return;
+    var p=PRESETS[b.getAttribute("data-preset")]; if(!p) return;
+    settings={low:p.low,high:p.high,gate:p.gate,gain:p.gain};
+    var btns=document.querySelectorAll(".preset");
+    for(var i=0;i<btns.length;i++) btns[i].classList.toggle("active",btns[i]===b);
+    applySettings(true);
+  });
+
+  $("fft").addEventListener("change",function(){
+    if(rawAnalyser){ rawAnalyser.fftSize=+$("fft").value; filtAnalyser.fftSize=+$("fft").value; }
+  });
+
+  /* ---------- spectrum drawing ---------- */
+  var FMIN=20, FMAX=20000;
+  function xForFreq(f,w){ return w*Math.log(f/FMIN)/Math.log(FMAX/FMIN); }
+  var GRID=[20,50,100,250,500,1000,2000,4000,8000,20000];
+  var peaks=null;
+
+  function sizeCanvas(){
+    var r=canvas.getBoundingClientRect(), dpr=window.devicePixelRatio||1;
+    canvas.width=Math.round(r.width*dpr); canvas.height=Math.round(r.height*dpr);
+  }
+  window.addEventListener("resize",function(){ sizeCanvas(); drawScope(); });
+
+  function drawScope(){
+    var w=canvas.width, h=canvas.height; if(!w) return;
+    var dpr=window.devicePixelRatio||1;
+    ctx.clearRect(0,0,w,h);
+    var plotH=h-22*dpr;
+
+    // cut shading
+    ctx.fillStyle="rgba(226,84,84,.16)";
+    var xLow=xForFreq(settings.low,w), xHigh=xForFreq(settings.high,w);
+    if(settings.low>FMIN) ctx.fillRect(0,0,xLow,plotH);
+    if(settings.high<FMAX) ctx.fillRect(xHigh,0,w-xHigh,plotH);
+    // cut edge lines
+    ctx.fillStyle="rgba(226,84,84,.85)";
+    if(settings.low>FMIN) ctx.fillRect(xLow-1,0,2,plotH);
+    if(settings.high<FMAX) ctx.fillRect(xHigh-1,0,2,plotH);
+
+    // grid + labels
+    ctx.font=(11*dpr)+"px ui-monospace,Menlo,monospace";
+    ctx.textAlign="center";
+    GRID.forEach(function(f){
+      var x=xForFreq(f,w);
+      ctx.strokeStyle="rgba(180,220,200,.13)";
+      ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,plotH); ctx.stroke();
+      ctx.fillStyle="#8fae9c";
+      var label=f>=1000?(f/1000)+"k":String(f);
+      ctx.fillText(label,Math.min(Math.max(x,14*dpr),w-14*dpr),h-7*dpr);
+    });
+    // voice band marker
+    ctx.fillStyle="rgba(46,230,168,.55)";
+    ctx.textAlign="left";
+    ctx.fillText("voice 85 Hz–8 kHz",xForFreq(85,w)+5*dpr,14*dpr);
+
+    if(!rawAnalyser){
+      ctx.fillStyle="#7d968a"; ctx.textAlign="center";
+      ctx.font=(14*dpr)+"px -apple-system,Helvetica,sans-serif";
+      ctx.fillText(w<520*dpr?"Press Start listening":"Press Start listening — live spectrum draws here",w/2,plotH/2);
+      return;
+    }
+
+    var bins=rawAnalyser.frequencyBinCount;
+    var raw=new Uint8Array(bins), filt=new Uint8Array(bins);
+    rawAnalyser.getByteFrequencyData(raw);
+    filtAnalyser.getByteFrequencyData(filt);
+    var nyquist=audioCtx.sampleRate/2;
+    if(!peaks || peaks.length!==bins) peaks=new Float32Array(bins);
+
+    var cols=Math.floor(w/(2*dpr));
+    var peakFreq=0, peakVal=0;
+    for(var c=0;c<cols;c++){
+      var f0=FMIN*Math.pow(FMAX/FMIN,c/cols), f1=FMIN*Math.pow(FMAX/FMIN,(c+1)/cols);
+      var b0=Math.max(0,Math.floor(f0/nyquist*bins)), b1=Math.min(bins-1,Math.max(b0,Math.ceil(f1/nyquist*bins)));
+      var rv=0, fv=0;
+      for(var b=b0;b<=b1;b++){ if(raw[b]>rv)rv=raw[b]; if(filt[b]>fv)fv=filt[b]; }
+      var x=c*2*dpr, bw=Math.max(1,2*dpr-0.5);
+      // raw behind
+      ctx.fillStyle="rgba(160,175,165,.40)";
+      ctx.fillRect(x,plotH-(rv/255)*plotH,bw,(rv/255)*plotH);
+      // filtered front
+      var grad=ctx.createLinearGradient(0,plotH,0,0);
+      grad.addColorStop(0,"#0e7c66"); grad.addColorStop(0.65,"#2ee6a8"); grad.addColorStop(1,"#ffd166");
+      ctx.fillStyle=grad;
+      ctx.fillRect(x,plotH-(fv/255)*plotH,bw,(fv/255)*plotH);
+      if(fv>peakVal){ peakVal=fv; peakFreq=(f0+f1)/2; }
+    }
+    if(peakVal>28){
+      $("roPeak").innerHTML=Math.round(peakFreq).toLocaleString()+" <small>Hz</small>";
+      $("peakLegend").textContent="peak: "+fmtHz(peakFreq);
+    } else {
+      $("roPeak").innerHTML="— <small>Hz</small>";
+      $("peakLegend").textContent="peak: —";
+    }
+  }
+
+  /* ---------- level + gate loop ---------- */
+  function loop(){
+    if(!running) return;
+    drawScope();
+    // RMS level from filtered path (pre-gate analyser sits after gate, so use raw for gate decision via filt time domain is post-gate; use raw)
+    var td=new Float32Array(rawAnalyser.fftSize);
+    rawAnalyser.getFloatTimeDomainData(td);
+    var sum=0; for(var i=0;i<td.length;i++) sum+=td[i]*td[i];
+    var rms=Math.sqrt(sum/td.length);
+    var db=rms>0?20*Math.log10(rms):-100;
+    $("roLevel").innerHTML=(db<=-99?"—":Math.round(db))+" <small>dB</small>";
+    var open = settings.gate<=-79 || db>=settings.gate;
+    var t=audioCtx.currentTime;
+    gateNode.gain.setTargetAtTime(open?1:0,t,open?0.01:0.08);
+    var g=$("roGate");
+    if(settings.gate<=-79){ g.textContent="off"; g.className="v"; }
+    else if(open){ g.textContent="open"; g.className="v gate-open"; }
+    else { g.textContent="muted"; g.className="v gate-closed"; }
+    rafId=requestAnimationFrame(loop);
+  }
+
+  /* ---------- AI question answers ---------- */
+  var AI_STORAGE_KEY="live-spectrum-transcriber-ai-v2";
+  var aiSettings={auto:false,style:"easy",customPrompt:"",apiKey:"",provider:"auto"};
+  try{
+    var savedAi=JSON.parse(localStorage.getItem(AI_STORAGE_KEY)||"{}");
+    if(savedAi && typeof savedAi==="object"){
+      aiSettings.auto=!!savedAi.auto;
+      if(["short","easy","detailed","custom"].indexOf(savedAi.style)>=0) aiSettings.style=savedAi.style;
+      if(["auto","nano","api"].indexOf(savedAi.provider)>=0) aiSettings.provider=savedAi.provider;
+      aiSettings.customPrompt=typeof savedAi.customPrompt==="string"?savedAi.customPrompt:"";
+      aiSettings.apiKey=typeof savedAi.apiKey==="string"?savedAi.apiKey:"";
+    }
+  }catch(e){}
+  var nanoState="checking";
+  var nanoSession=null;
+  var nanoSessionPromise=null;
+  function saveAiSettings(){
+    try{ localStorage.setItem(AI_STORAGE_KEY,JSON.stringify(aiSettings)); }catch(e){}
+    updateAiUi();
+  }
+  function nanoStatusText(){
+    if(nanoState==="available") return "Chrome Gemini Nano: available on this MacBook. No API key needed.";
+    if(nanoState==="downloadable") return "Chrome Gemini Nano: download needed. Press Download / Enable Gemini Nano once.";
+    if(nanoState==="downloading") return "Chrome Gemini Nano: downloading… keep Chrome open.";
+    if(nanoState==="unavailable") return "Chrome Gemini Nano: not available in this Chrome/device. Gemini API fallback can be used.";
+    if(nanoState==="error") return "Chrome Gemini Nano: could not start. Gemini API fallback can be used.";
+    return "Checking Chrome Gemini Nano…";
+  }
+  function updateAiUi(){
+    var btn=$("autoAnswerBtn");
+    btn.textContent="Auto-answer: "+(aiSettings.auto?"ON":"OFF");
+    btn.classList.toggle("on",aiSettings.auto);
+    btn.setAttribute("aria-pressed",aiSettings.auto?"true":"false");
+    var nanoEl=$("nanoStatus");
+    if(nanoEl) nanoEl.textContent=nanoStatusText();
+    var enableBtn=$("enableNanoBtn");
+    if(enableBtn){
+      enableBtn.disabled=(nanoState==="available"||nanoState==="downloading"||nanoState==="checking");
+      enableBtn.textContent=nanoState==="available"?"Gemini Nano enabled":(nanoState==="downloading"?"Downloading Gemini Nano…":"Download / Enable Gemini Nano");
+    }
+    if(!aiSettings.auto){
+      $("aiStatus").textContent="Questions are highlighted. Auto-answer is off.";
+    }else if(aiSettings.provider==="api"){
+      $("aiStatus").textContent=aiSettings.apiKey?"Highlighted questions will be answered by Gemini API.":"Add your Gemini API key in AI settings.";
+    }else if(aiSettings.provider==="nano"){
+      $("aiStatus").textContent=nanoState==="available"?"Highlighted questions will be answered by Chrome Gemini Nano.":"Enable Gemini Nano in Settings.";
+    }else{
+      $("aiStatus").textContent=nanoState==="available"
+        ? "English questions use Gemini Nano. Hindi/mixed questions use API fallback."
+        : (aiSettings.apiKey?"Gemini Nano is not ready, so API fallback will be used.":"Enable Gemini Nano in Settings, or add an API fallback key.");
+    }
+  }
+  function nanoOptions(includeSystemPrompt){
+    var options={
+      expectedInputs:[{type:"text",languages:["en"]}],
+      expectedOutputs:[{type:"text",languages:["en"]}]
+    };
+    if(includeSystemPrompt){
+      options.initialPrompts=[{role:"system",content:"You are a helpful classroom assistant. Answer the student's question directly in clear English. Do not repeat the question. Give a complete answer, not one word."}];
+    }
+    return options;
+  }
+  function checkNanoAvailability(){
+    if(!("LanguageModel" in window) || !window.LanguageModel || typeof window.LanguageModel.availability!=="function"){
+      nanoState="unavailable"; updateAiUi(); return Promise.resolve(nanoState);
+    }
+    return window.LanguageModel.availability(nanoOptions()).then(function(state){
+      nanoState=state||"unavailable"; updateAiUi(); return nanoState;
+    }).catch(function(){
+      nanoState="error"; updateAiUi(); return nanoState;
+    });
+  }
+  function createNanoSession(){
+    if(nanoSession) return Promise.resolve(nanoSession);
+    if(nanoSessionPromise) return nanoSessionPromise;
+    if(!("LanguageModel" in window) || !window.LanguageModel || typeof window.LanguageModel.create!=="function"){
+      nanoState="unavailable"; updateAiUi();
+      return Promise.reject(new Error("Chrome Gemini Nano is not available in this browser."));
+    }
+    var options=nanoOptions(true);
+    options.monitor=function(monitor){
+      monitor.addEventListener("downloadprogress",function(e){
+        nanoState="downloading";
+        var pct=e && typeof e.loaded==="number" ? Math.round(e.loaded*100) : null;
+        var el=$("nanoStatus");
+        if(el) el.textContent="Chrome Gemini Nano: downloading"+(pct===null?"…":" "+pct+"%")+" Keep Chrome open.";
+        updateAiUi();
+        if(el && pct!==null) el.textContent="Chrome Gemini Nano: downloading "+pct+"%. Keep Chrome open.";
+      });
+    };
+    nanoSessionPromise=window.LanguageModel.create(options).then(function(session){
+      nanoSession=session; nanoState="available"; nanoSessionPromise=null; updateAiUi(); return session;
+    }).catch(function(err){
+      nanoSessionPromise=null; nanoState="error"; updateAiUi(); throw err;
+    });
+    return nanoSessionPromise;
+  }
+  function stripQuestionLead(text){
+    var t=(text||"").trim().replace(/\s+/g," ");
+    var lead=/^(?:so|okay|ok|now|well|and|but|please|students?|class|everyone|everybody|children|friends|listen|see|look|tell me|can anyone tell me|can somebody tell me|anyone tell me|somebody tell me|my question is|the question is|i ask you|i am asking|answer me|explain|define|describe)[\s,:\-]+/i;
+    var previous;
+    do{ previous=t; t=t.replace(lead,"").trim(); }while(t!==previous);
+    return t;
+  }
+  function extractQuestion(text){
+    var original=(text||"").trim().replace(/\s+/g," ");
+    if(!original) return "";
+    var cleaned=stripQuestionLead(original);
+    var english=/\b(what|why|how|when|where|which|who|whom|whose|can|could|would|should|is|are|was|were|do|does|did|will|shall|may|might|have|has|had)\b[\s\S]*$/i;
+    if(/^(what|why|how|when|where|which|who|whom|whose|can|could|would|should|is|are|was|were|do|does|did|will|shall|may|might|have|has|had)\b/i.test(cleaned)) return cleaned;
+    if(/\b(tell me|explain|define|describe|answer|ask|question)\b/i.test(original)){
+      var embedded=cleaned.match(english);
+      if(embedded) return embedded[0].trim();
+    }
+    if(/^(kya|kyun|kyu|kaise|kab|kahan|kaha|kaun|kis|kitna|kitni|kitne|batao|samjhao)\b/i.test(cleaned)) return cleaned;
+    var romanHindi=cleaned.match(/\b(kya|kyun|kyu|kaise|kab|kahan|kaha|kaun|kis|kitna|kitni|kitne)\b[\s\S]*\b(hai|hain|tha|thi|hoga|hogi)\s*[?？]?\s*$/i);
+    if(romanHindi) return romanHindi[0].trim();
+    var devanagari=cleaned.match(/(क्या|क्यों|कैसे|कब|कहाँ|कहां|कौन|किस|कितना|कितनी|कितने|बताओ|समझाओ)[\s\S]*$/);
+    if(devanagari) return devanagari[0].trim();
+    var gujarati=cleaned.match(/(શું|કેમ|કેવી રીતે|ક્યારે|ક્યાં|કોણ|કેટલા|કેટલી|કેટલું)[\s\S]*$/);
+    if(gujarati) return gujarati[0].trim();
+    if(/[?？]\s*$/.test(cleaned)) return cleaned;
+    return "";
+  }
+  function isQuestion(text){ return !!extractQuestion(text); }
+  function normalizedQuestion(text){
+    return extractQuestion(text).toLowerCase()
+      .replace(/[?？.,!;:'"“”‘’()\[\]{}]/g," ")
+      .replace(/\b(so|okay|ok|now|well|please|students|student|class|everyone|tell|me)\b/g," ")
+      .replace(/\s+/g," ").trim();
+  }
+  function needsApiForLanguage(question){
+    return /[\u0900-\u097F\u0A80-\u0AFF]/.test(question) ||
+      /\b(kya|kyun|kyu|kaise|kab|kahan|kaha|kaun|kis|kitna|kitni|kitne|batao|samjhao|hai|hain|hota|hoti|hote)\b/i.test(question);
+  }
+  function answerInstruction(){
+    if(aiSettings.style==="short") return "Answer in English in 2-3 complete short sentences. Do not answer in one word.";
+    if(aiSettings.style==="detailed") return "Answer in clear, detailed English with the key points and an example if useful.";
+    if(aiSettings.style==="custom" && aiSettings.customPrompt.trim()) return aiSettings.customPrompt.trim()+" Answer in English with a complete answer.";
+    return "Answer in easy, simple English that a student can understand quickly. Use 3-5 complete sentences.";
+  }
+  function buildPrompt(index,question){
+    var context=lines.slice(Math.max(0,index-2),index).map(function(l){return l.text;}).join("\n");
+    return answerInstruction()+"\n\nThe teacher may speak Hindi, English, or mixed Hindi-English. Understand the question and answer only the question. Use the context only if it helps. Never stop after one word.\n\nContext:\n"+(context||"(none)")+"\n\nQuestion:\n"+question;
+  }
+  function isUsableAnswer(answer){
+    var clean=(answer||"").trim();
+    return clean.length>=25 && clean.split(/\s+/).filter(Boolean).length>=5;
+  }
+  function answerWithNano(index,question,line){
+    return createNanoSession().then(function(baseSession){
+      var sessionPromise=(baseSession && typeof baseSession.clone==="function")
+        ? baseSession.clone().catch(function(){return baseSession;})
+        : Promise.resolve(baseSession);
+      return sessionPromise.then(function(session){
+        var prompt=buildPrompt(index,question);
+        var streamed="";
+        function finish(answer){
+          if(session!==baseSession && session && typeof session.destroy==="function"){
+            try{ session.destroy(); }catch(e){}
+          }
+          return (answer||"").trim();
+        }
+        if(session && typeof session.promptStreaming==="function"){
+          var stream=session.promptStreaming(prompt);
+          var iterator=stream[Symbol.asyncIterator]();
+          function readNext(){
+            return iterator.next().then(function(result){
+              if(result.done) return finish(streamed);
+              var chunk=typeof result.value==="string" ? result.value : String(result.value||"");
+              if(chunk){
+                if(streamed && chunk.indexOf(streamed)===0) streamed=chunk;
+                else streamed+=chunk;
+                line.answer=streamed.trim()||"Thinking with Gemini Nano…";
+                line.answerSource="Gemini Nano";
+                renderTranscript("");
+              }
+              return readNext();
+            });
+          }
+          return readNext();
+        }
+        return session.prompt(prompt).then(finish);
+      });
+    }).then(function(answer){
+      if(isUsableAnswer(answer)) return answer;
+      return createNanoSession().then(function(session){
+        return session.prompt(buildPrompt(index,question)+"\n\nYour previous answer was incomplete. Give the full answer now in complete sentences.");
+      }).then(function(retryAnswer){
+        retryAnswer=(retryAnswer||"").trim();
+        if(!isUsableAnswer(retryAnswer)) throw new Error("Gemini Nano returned an incomplete answer.");
+        return retryAnswer;
+      });
+    });
+  }
+  function answerWithGeminiApi(index,question,attempt){
+    if(!aiSettings.apiKey) return Promise.reject(new Error("Add your Gemini API key in AI settings to use the API fallback."));
+    var prompt=buildPrompt(index,question)+(attempt?"\n\nYour previous answer was incomplete. Give the full answer now in complete sentences.":"");
+    var maxTokens=aiSettings.style==="detailed"?900:(aiSettings.style==="short"?220:(aiSettings.style==="custom"?500:420));
+    if(attempt) maxTokens=Math.max(maxTokens,500);
+    return fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",{
+      method:"POST",
+      headers:{"Content-Type":"application/json","x-goog-api-key":aiSettings.apiKey},
+      body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.2,maxOutputTokens:maxTokens}})
+    }).then(function(res){
+      return res.json().catch(function(){return {};}).then(function(data){
+        if(!res.ok){
+          var msg=data && data.error && data.error.message ? data.error.message : "Gemini API could not answer right now.";
+          throw new Error(msg);
+        }
+        return data;
+      });
+    }).then(function(data){
+      var parts=data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
+      var answer=parts ? parts.map(function(part){return part.text||"";}).join("").trim() : "";
+      if(isUsableAnswer(answer)) return answer;
+      if(!attempt) return answerWithGeminiApi(index,question,1);
+      throw new Error("Gemini API returned an incomplete answer.");
+    });
+  }
+  function updateDuplicateAnswers(key,answer,source){
+    lines.forEach(function(other){
+      if(other.aiState==="duplicate" && normalizedQuestion(other.text)===key){
+        other.answer="Already answered above. "+answer;
+        other.answerSource=source||"Previous answer";
+      }
+    });
+  }
+  function answerQuestion(index){
+    var line=lines[index];
+    var question=line ? extractQuestion(line.text) : "";
+    if(!line || !question || line.aiState==="loading" || line.aiState==="done" || line.aiState==="duplicate") return;
+    var key=normalizedQuestion(line.text);
+    for(var i=0;i<index;i++){
+      var previous=lines[i];
+      if(normalizedQuestion(previous.text)===key && (previous.aiState==="done" || previous.aiState==="loading")){
+        line.aiState="duplicate";
+        line.answerSource="Previous answer";
+        line.answer=previous.aiState==="done"
+          ? "Already answered above. "+previous.answer
+          : "Already asked above. Waiting for that answer…";
+        renderTranscript("");
+        return;
+      }
+    }
+    line.aiState="loading";
+    line.answer="Thinking…";
+    line.answerSource="";
+    renderTranscript("");
+    var useApiFirst=aiSettings.provider==="api" || (aiSettings.provider==="auto" && needsApiForLanguage(question) && !!aiSettings.apiKey);
+    var work;
+    if(useApiFirst){
+      line.answerSource="Gemini API";
+      work=answerWithGeminiApi(index,question,0);
+    }else if(aiSettings.provider==="nano"){
+      line.answerSource="Gemini Nano";
+      work=answerWithNano(index,question,line);
+    }else if(nanoState==="available" || nanoSession){
+      line.answerSource="Gemini Nano";
+      work=answerWithNano(index,question,line).catch(function(nanoError){
+        if(!aiSettings.apiKey) throw nanoError;
+        line.answer="Gemini Nano failed. Trying Gemini API fallback…";
+        line.answerSource="Gemini API";
+        renderTranscript("");
+        return answerWithGeminiApi(index,question,0);
+      });
+    }else if(aiSettings.apiKey){
+      line.answerSource="Gemini API";
+      work=answerWithGeminiApi(index,question,0);
+    }else{
+      work=Promise.reject(new Error("Gemini Nano is not ready. Open Settings and press Download / Enable Gemini Nano, or add a Gemini API fallback key."));
+    }
+    work.then(function(answer){
+      line.aiState="done";
+      line.answer=answer;
+      updateDuplicateAnswers(key,answer,line.answerSource);
+      renderTranscript("");
+    }).catch(function(err){
+      line.aiState="error";
+      line.answer="AI answer failed: "+(err && err.message ? err.message : "Please check Gemini Nano, your API fallback key, and internet connection.");
+      renderTranscript("");
+    });
+  }
+  $("autoAnswerBtn").addEventListener("click",function(){
+    aiSettings.auto=!aiSettings.auto;
+    saveAiSettings();
+    if(aiSettings.auto && aiSettings.provider!=="nano" && nanoState!=="available" && !aiSettings.apiKey) openAiSettings();
+  });
+  $("enableNanoBtn").addEventListener("click",function(){
+    nanoState="downloading"; updateAiUi();
+    createNanoSession().then(function(){
+      nanoState="available"; updateAiUi();
+    }).catch(function(err){
+      nanoState="error"; updateAiUi();
+      var el=$("nanoStatus");
+      if(el) el.textContent="Chrome Gemini Nano could not start: "+(err && err.message ? err.message : "not supported on this Chrome/device.");
+    });
+  });
+  function openAiSettings(){
+    $("aiProvider").value=aiSettings.provider;
+    $("geminiKey").value=aiSettings.apiKey;
+    $("answerStyle").value=aiSettings.style;
+    $("customPrompt").value=aiSettings.customPrompt;
+    var dialog=$("aiSettings");
+    if(dialog.showModal) dialog.showModal(); else dialog.setAttribute("open","");
+  }
+  $("aiSettingsBtn").addEventListener("click",openAiSettings);
+  $("cancelAiSettingsBtn").addEventListener("click",function(){ $("aiSettings").close(); });
+  $("removeKeyBtn").addEventListener("click",function(){
+    aiSettings.apiKey="";
+    $("geminiKey").value="";
+    saveAiSettings();
+  });
+  $("saveAiSettingsBtn").addEventListener("click",function(){
+    aiSettings.provider=$("aiProvider").value;
+    aiSettings.apiKey=$("geminiKey").value.trim();
+    aiSettings.style=$("answerStyle").value;
+    aiSettings.customPrompt=$("customPrompt").value.trim();
+    saveAiSettings();
+    $("aiSettings").close();
+  });
+  updateAiUi();
+  checkNanoAvailability();
+
+  /* ---------- transcript ---------- */
+  function renderTranscript(interim){
+    var plainHtml="";
+    var combinedHtml="";
+    lines.forEach(function(l){
+      var question=isQuestion(l.text);
+      plainHtml+='<div class="line"><span class="ts">'+fmtClock(l.t)+'</span>'+escapeHtml(l.text)+'</div>';
+      combinedHtml+='<div class="line'+(question?' question':'')+'"><span class="ts">'+fmtClock(l.t)+'</span>'+(question?'<span class="q-badge">Question</span>':'')+escapeHtml(l.text);
+      if(question && l.answer){
+        combinedHtml+='<div class="ai-answer'+(l.aiState==="error"?' error':'')+'"><b>AI answer'+(l.answerSource?' ('+escapeHtml(l.answerSource)+')':'')+':</b> '+escapeHtml(l.answer)+'</div>';
+      }
+      combinedHtml+='</div>';
+    });
+    if(interim){
+      var interimQuestion=isQuestion(interim);
+      plainHtml+='<div class="line" id="interim">'+escapeHtml(interim)+'</div>';
+      combinedHtml+='<div class="line'+(interimQuestion?' question':'')+'" id="combinedInterim">'+(interimQuestion?'<span class="q-badge">Question</span>':'')+escapeHtml(interim)+'</div>';
+    }
+    transcriptEl.innerHTML=plainHtml;
+    $("combinedTranscript").innerHTML=combinedHtml;
+    var qa=lines.filter(function(l){return isQuestion(l.text);});
+    $("qaList").innerHTML=qa.length?qa.map(function(l){
+      return '<div class="qa-card"><span class="ts">'+fmtClock(l.t)+'</span><span class="q-badge">Question</span>'+escapeHtml(l.text)+(l.answer?'<div class="ai-answer'+(l.aiState==="error"?' error':'')+'"><b>AI answer'+(l.answerSource?' ('+escapeHtml(l.answerSource)+')':'')+':</b> '+escapeHtml(l.answer)+'</div>':'<div class="ai-answer">Waiting for answer…</div>')+'</div>';
+    }).join(""):'<p class="note">No questions detected yet.</p>';
+    var previousCaption=lines.length>1 ? lines[lines.length-2].text : "";
+    var currentCaption=interim || (lines.length ? lines[lines.length-1].text : "Press Start listening");
+    if(interim && lines.length) previousCaption=lines[lines.length-1].text;
+    $("captionPrevious").textContent=previousCaption;
+    $("captionText").textContent=currentCaption;
+    transcriptEl.scrollTop=transcriptEl.scrollHeight;
+    $("combinedTranscript").scrollTop=$("combinedTranscript").scrollHeight;
+    var words=lines.reduce(function(n,l){return n+l.text.split(/\s+/).filter(Boolean).length;},0);
+    $("tMeta").textContent=words+" words · "+lines.length+" lines";
+    scheduleAutosave();
+  }
+  function escapeHtml(s){ return s.replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+  transcriptEl.addEventListener("input",function(){
+    // keep manual edits: re-read lines from DOM (timestamps preserved where present)
+    var ps=transcriptEl.querySelectorAll(".line:not(#interim)");
+    var next=[];
+    ps.forEach(function(p,i){
+      var clone=p.cloneNode(true);
+      clone.querySelectorAll(".ts,.q-badge,.ai-answer").forEach(function(el){ el.remove(); });
+      var text=clone.textContent.trim();
+      if(text){
+        var old=lines[i]||{};
+        next.push({t:old.t||0,text:text,answer:old.answer,aiState:old.aiState,answerSource:old.answerSource});
+      }
+    });
+    if(next.length) lines=next;
+    scheduleAutosave(true);
+  });
+  transcriptEl.contentEditable="true";
+  transcriptEl.setAttribute("spellcheck","false");
+
+  function plainText(){
+    return lines.map(function(l){
+      var out="["+fmtClock(l.t)+"] "+(isQuestion(l.text)?"[Question] ":"")+l.text;
+      if(l.answer && (l.aiState==="done" || l.aiState==="duplicate")) out+="\nAI answer"+(l.answerSource?" ("+l.answerSource+")":"")+": "+l.answer;
+      return out;
+    }).join("\n\n");
+  }
+  /* ---------- live local file auto-save ---------- */
+  var BROWSER_BACKUP_KEY="live-spectrum-transcriber-browser-backup-v6";
+  var autosaveHandle=null;
+  var autosaveReady=false;
+  var autosaveTimer=null;
+  var autosaveWriting=false;
+  var autosaveQueued=false;
+  var lastAutosaveText="";
+  function setAutosaveStatus(text){ var el=$("autosaveStatus"); if(el) el.textContent=text; }
+  function autosaveText(){
+    var body=plainText();
+    return "Live Spectrum Transcriber\nVersion 6\nSaved automatically from Chrome\n\n"+(body||"No transcript yet.")+"\n";
+  }
+  function openAutosaveDb(){
+    return new Promise(function(resolve,reject){
+      if(!window.indexedDB){ reject(new Error("IndexedDB is not available.")); return; }
+      var request=indexedDB.open("live-spectrum-transcriber",1);
+      request.onupgradeneeded=function(){ request.result.createObjectStore("handles"); };
+      request.onsuccess=function(){ resolve(request.result); };
+      request.onerror=function(){ reject(request.error); };
+    });
+  }
+  function idbHandle(mode,value){
+    return openAutosaveDb().then(function(db){
+      return new Promise(function(resolve,reject){
+        var tx=db.transaction("handles",mode);
+        var store=tx.objectStore("handles");
+        var request=mode==="readwrite" ? store.put(value,"autosaveFile") : store.get("autosaveFile");
+        request.onsuccess=function(){ resolve(request.result); };
+        request.onerror=function(){ reject(request.error); };
+        tx.oncomplete=function(){ db.close(); };
+      });
+    });
+  }
+  function checkAutosavePermission(requestPermission){
+    if(!autosaveHandle) return Promise.resolve(false);
+    var options={mode:"readwrite"};
+    var first=autosaveHandle.queryPermission ? autosaveHandle.queryPermission(options) : Promise.resolve("granted");
+    return first.then(function(state){
+      if(state==="granted") return true;
+      if(requestPermission && autosaveHandle.requestPermission) return autosaveHandle.requestPermission(options).then(function(next){return next==="granted";});
+      return false;
+    }).catch(function(){return false;});
+  }
+  function writeAutosaveFile(force,allowEmpty){
+    var text=autosaveText();
+    try{
+      if(lines.length) localStorage.setItem(BROWSER_BACKUP_KEY,JSON.stringify(lines));
+      var restoreBtn=$("restoreBackupBtn");
+      if(restoreBtn && lines.length) restoreBtn.style.display="none";
+    }catch(e){}
+    if(!autosaveHandle || !autosaveReady) return Promise.resolve(false);
+    if(!lines.length && !allowEmpty) return Promise.resolve(false);
+    if(!force && text===lastAutosaveText) return Promise.resolve(true);
+    if(autosaveWriting){ autosaveQueued=true; return Promise.resolve(false); }
+    autosaveWriting=true;
+    return autosaveHandle.createWritable().then(function(writable){
+      return writable.write(text).then(function(){ return writable.close(); });
+    }).then(function(){
+      lastAutosaveText=text;
+      setAutosaveStatus("Auto-save: ON — "+autosaveHandle.name+" updated live.");
+      return true;
+    }).catch(function(err){
+      autosaveReady=false;
+      $("resumeAutosaveBtn").style.display="";
+      setAutosaveStatus("Auto-save paused. Press Resume auto-save or choose the file again.");
+      return false;
+    }).then(function(result){
+      autosaveWriting=false;
+      if(autosaveQueued){ autosaveQueued=false; return writeAutosaveFile(true,allowEmpty); }
+      return result;
+    });
+  }
+  function scheduleAutosave(force,allowEmpty){
+    clearTimeout(autosaveTimer);
+    autosaveTimer=setTimeout(function(){ writeAutosaveFile(!!force,!!allowEmpty); },force?50:300);
+  }
+  function rememberAutosaveHandle(handle){
+    autosaveHandle=handle;
+    return checkAutosavePermission(true).then(function(granted){
+      autosaveReady=granted;
+      $("resumeAutosaveBtn").style.display=granted?"none":"";
+      if(granted){
+        setAutosaveStatus("Auto-save: ON — "+handle.name);
+        return idbHandle("readwrite",handle).catch(function(){}).then(function(){ return writeAutosaveFile(true); });
+      }
+      setAutosaveStatus("Auto-save file chosen: "+handle.name+". Press Resume auto-save to allow writing.");
+      return false;
+    });
+  }
+  $("chooseAutosaveBtn").addEventListener("click",function(){
+    if(!window.showSaveFilePicker){
+      setAutosaveStatus("This browser cannot auto-save to a local file. Use Chrome, or use Download .txt.");
+      return;
+    }
+    var stamp=new Date().toISOString().slice(0,19).replace(/[:T]/g,"-");
+    window.showSaveFilePicker({
+      suggestedName:"live-transcript-"+stamp+".txt",
+      types:[{description:"Text file",accept:{"text/plain":[".txt"]}}]
+    }).then(rememberAutosaveHandle).catch(function(err){
+      if(err && err.name!=="AbortError") setAutosaveStatus("Could not choose auto-save file. Try again.");
+    });
+  });
+  $("resumeAutosaveBtn").addEventListener("click",function(){
+    if(!autosaveHandle){ $("chooseAutosaveBtn").click(); return; }
+    checkAutosavePermission(true).then(function(granted){
+      autosaveReady=granted;
+      $("resumeAutosaveBtn").style.display=granted?"none":"";
+      if(granted && lines.length) writeAutosaveFile(true);
+      else if(!granted) setAutosaveStatus("Chrome did not allow writing to "+autosaveHandle.name+". Choose the file again.");
+    });
+  });
+  $("restoreBackupBtn").addEventListener("click",function(){
+    try{
+      var restored=JSON.parse(localStorage.getItem(BROWSER_BACKUP_KEY)||"[]");
+      if(Array.isArray(restored) && restored.length){
+        lines=restored;
+        $("restoreBackupBtn").style.display="none";
+        renderTranscript("");
+        scheduleAutosave(true);
+      }
+    }catch(e){}
+  });
+  (function loadAutosaveHandle(){
+    try{
+      var backup=JSON.parse(localStorage.getItem(BROWSER_BACKUP_KEY)||"[]");
+      if(Array.isArray(backup) && backup.length) $("restoreBackupBtn").style.display="";
+    }catch(e){}
+    if(!window.showSaveFilePicker){
+      setAutosaveStatus("Auto-save needs Chrome local-file support. Download .txt still works.");
+      return;
+    }
+    idbHandle("readonly").then(function(handle){
+      if(!handle) return;
+      autosaveHandle=handle;
+      return checkAutosavePermission(false).then(function(granted){
+        autosaveReady=granted;
+        $("resumeAutosaveBtn").style.display=granted?"none":"";
+        setAutosaveStatus(granted
+          ? "Auto-save: ON — "+handle.name
+          : "Auto-save file remembered: "+handle.name+". Press Resume auto-save once.");
+        if(granted && lines.length) writeAutosaveFile(true);
+      });
+    }).catch(function(){});
+  })();
+
+  $("copyBtn").addEventListener("click",function(){
+    var txt=plainText(); if(!txt) return;
+    if(navigator.clipboard) navigator.clipboard.writeText(txt);
+    $("copyBtn").textContent="Copied ✓";
+    setTimeout(function(){$("copyBtn").textContent="Copy text";},1600);
+  });
+  $("downloadBtn").addEventListener("click",function(){
+    var txt=plainText(); if(!txt) return;
+    var blob=new Blob([txt],{type:"text/plain"});
+    var a=document.createElement("a");
+    a.href=URL.createObjectURL(blob); a.download="transcript.txt"; a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href);},4000);
+  });
+  $("clearBtn").addEventListener("click",function(){ lines=[]; try{localStorage.removeItem(BROWSER_BACKUP_KEY);}catch(e){} lastAutosaveText=""; renderTranscript(""); scheduleAutosave(true,true); });
+
+  /* ---------- dashboard tabs ---------- */
+  document.querySelectorAll(".tab").forEach(function(tab){
+    tab.addEventListener("click",function(){
+      document.querySelectorAll(".tab").forEach(function(t){t.classList.toggle("active",t===tab);});
+      document.querySelectorAll(".panel").forEach(function(panel){panel.classList.toggle("active",panel.id===tab.dataset.tab);});
+      if(tab.dataset.tab==="spectrumPanel") sizeCanvas(); drawScope();
+    });
+  });
+  $("settingsControls").appendChild($("lang").closest("label"));
+  $("settingsControls").appendChild($("fft").closest("label"));
+  $("settingsAiControls").appendChild($("aiSettingsBtn"));
+
+  /* ---------- speech recognition ---------- */
+  function setupRecognition(){
+    var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!SR){
+      showAlert("<b>Live text is not available in this browser.</b> The spectrum, filters and recording still work. For live transcription on your MacBook, open this page in <b>Chrome</b> (free from google.com/chrome) — it has the speech engine built in.");
+      return null;
+    }
+    var rec=new SR();
+    rec.continuous=true; rec.interimResults=true; rec.lang=$("lang").value;
+    rec.onresult=function(ev){
+      var interim="";
+      for(var i=ev.resultIndex;i<ev.results.length;i++){
+        var r=ev.results[i];
+        if(r.isFinal){
+          var text=r[0].transcript.trim();
+          if(text){
+            lines.push({t:(Date.now()-startAt)/1000,text:text});
+            if(aiSettings.auto && isQuestion(text)) answerQuestion(lines.length-1);
+          }
+        } else interim+=r[0].transcript;
+      }
+      renderTranscript(interim.trim());
+    };
+    rec.onerror=function(ev){
+      if(ev.error==="not-allowed"||ev.error==="service-not-allowed"){
+        showAlert("<b>Microphone blocked for speech recognition.</b> Allow mic access for this site in your browser (address-bar lock icon → Microphone → Allow), then press Start again. On macOS also check <b>System Settings → Privacy &amp; Security → Microphone</b> for your browser.");
+        wantRecognition=false;
+      } else if(ev.error==="network"){
+        showAlert("<b>Speech engine lost its connection.</b> Chrome's live transcription needs internet. The spectrum keeps working; text will resume when the connection is back.");
+      }
+      // "no-speech" / "aborted" are normal pauses — onend restarts us
+    };
+    rec.onstart=function(){ recognitionActive=true; };
+    rec.onend=function(){
+      recognitionActive=false;
+      if(!wantRecognition || !running) return;
+      if(window.location.protocol==="file:"){
+        wantRecognition=false;
+        showAlert("<b>Live text paused.</b> Chrome asks for microphone permission again when speech recognition restarts from a local file, so auto-restart is disabled here. Use the hosted link or localhost for continuous live text; spectrum and recording still work.");
+        return;
+      }
+      clearTimeout(recognitionRestartTimer);
+      recognitionRestartTimer=setTimeout(function(){
+        if(wantRecognition && running && !recognitionActive){
+          try{ rec.start(); }catch(e){ /* already starting */ }
+        }
+      },800);
+    };
+    return rec;
+  }
+  $("lang").addEventListener("change",function(){
+    if(recognition && running){
+      wantRecognition=false;
+      try{ recognition.stop(); }catch(e){}
+      recognition=setupRecognition();
+      if(recognition){ wantRecognition=true; try{recognition.start();}catch(e){} }
+    }
+  });
+
+  /* ---------- start / stop ---------- */
+  function setRunningUI(){
+    toggleBtn.classList.toggle("live",running);
+    toggleLabel.textContent=running?"Stop":"Start listening";
+    $("monitorBtn").disabled=!running;
+    $("recBtn").disabled=!running;
+  }
+
+  function start(){
+    hideAlert();
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      showAlert("<b>No microphone access in this window.</b> Open this page in Chrome on your MacBook and press Start there — some app windows block the mic.");
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({
+      audio:{ echoCancellation:false, noiseSuppression:false, autoGainControl:false, channelCount:1 }
+    }).then(function(s){
+      stream=s;
+      audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+      source=audioCtx.createMediaStreamSource(stream);
+
+      rawAnalyser=audioCtx.createAnalyser();
+      filtAnalyser=audioCtx.createAnalyser();
+      rawAnalyser.fftSize=filtAnalyser.fftSize=+$("fft").value;
+      rawAnalyser.smoothingTimeConstant=filtAnalyser.smoothingTimeConstant=0.55;
+      rawAnalyser.minDecibels=filtAnalyser.minDecibels=-95;
+      rawAnalyser.maxDecibels=filtAnalyser.maxDecibels=-18;
+
+      highpass=audioCtx.createBiquadFilter(); highpass.type="highpass"; highpass.Q.value=0.9;
+      lowpass=audioCtx.createBiquadFilter(); lowpass.type="lowpass"; lowpass.Q.value=0.9;
+      gainNode=audioCtx.createGain();
+      gateNode=audioCtx.createGain(); gateNode.gain.value=1;
+      monitorGain=audioCtx.createGain(); monitorGain.gain.value=0;
+
+      source.connect(rawAnalyser);
+      source.connect(highpass);
+      highpass.connect(lowpass);
+      lowpass.connect(gainNode);
+      gainNode.connect(gateNode);
+      gateNode.connect(filtAnalyser);
+      gateNode.connect(monitorGain);
+      monitorGain.connect(audioCtx.destination);
+      recDest=audioCtx.createMediaStreamDestination();
+      gateNode.connect(recDest);
+
+      running=true; startAt=Date.now();
+      applySettings(true);
+      setRunningUI();
+      statusEl.innerHTML="Listening · sample rate <b>"+audioCtx.sampleRate.toLocaleString()+" Hz</b> · raw capture, no browser noise-cancelling";
+      timer=setInterval(function(){ $("roTime").textContent=fmtClock((Date.now()-startAt)/1000); },500);
+      loop();
+
+      recognition=setupRecognition();
+      if(recognition){
+        wantRecognition=true;
+        try{ recognition.start(); }catch(e){}
+      }
+    }).catch(function(err){
+      if(err && (err.name==="NotAllowedError"||err.name==="SecurityError")){
+        showAlert("<b>Microphone permission denied.</b> Click the lock/mic icon in your browser's address bar, set Microphone to <b>Allow</b>, then press Start again. On your MacBook also check <b>System Settings → Privacy &amp; Security → Microphone</b> and make sure your browser is switched on. If you opened this inside an app that blocks the mic, open the page in Chrome instead.");
+      } else if(err && err.name==="NotFoundError"){
+        showAlert("<b>No microphone found.</b> Connect or enable a mic, then press Start again.");
+      } else {
+        showAlert("<b>Could not start the microphone</b> ("+escapeHtml(String(err&&err.name||err))+"). Try Chrome on your MacBook and allow mic access.");
+      }
+    });
+  }
+
+  function stop(){
+    running=false; wantRecognition=false;
+    clearTimeout(recognitionRestartTimer); recognitionActive=false;
+    if(recognition){ try{recognition.stop();}catch(e){} recognition=null; }
+    if(recorder && recorder.state!=="inactive") recorder.stop();
+    if(rafId) cancelAnimationFrame(rafId);
+    if(timer) clearInterval(timer);
+    if(stream) stream.getTracks().forEach(function(t){t.stop();});
+    if(audioCtx) audioCtx.close();
+    stream=null; audioCtx=null; rawAnalyser=null; filtAnalyser=null; monitoring=false;
+    $("monitorBtn").textContent="Hear filtered sound";
+    $("monitorBtn").classList.remove("on");
+    $("recBtn").textContent="Record filtered audio";
+    $("roLevel").innerHTML="— <small>dB</small>";
+    $("roGate").textContent="—"; $("roGate").className="v";
+    statusEl.innerHTML="Microphone off · transcript kept below";
+    setRunningUI();
+    renderTranscript("");
+    drawScope();
+  }
+
+  toggleBtn.addEventListener("click",function(){ running?stop():start(); });
+
+  /* ---------- monitor + record filtered ---------- */
+  $("monitorBtn").addEventListener("click",function(){
+    if(!audioCtx) return;
+    monitoring=!monitoring;
+    monitorGain.gain.setTargetAtTime(monitoring?0.9:0,audioCtx.currentTime,0.03);
+    this.textContent=monitoring?"Stop monitoring":"Hear filtered sound";
+    this.classList.toggle("on",monitoring);
+  });
+  $("recBtn").addEventListener("click",function(){
+    if(!audioCtx) return;
+    if(recorder && recorder.state==="recording"){ recorder.stop(); return; }
+    recChunks=[];
+    recorder=new MediaRecorder(recDest.stream);
+    recorder.ondataavailable=function(e){ if(e.data.size) recChunks.push(e.data); };
+    recorder.onstop=function(){
+      var blob=new Blob(recChunks,{type:recorder.mimeType||"audio/webm"});
+      var a=$("recDownload");
+      a.href=URL.createObjectURL(blob);
+      a.style.display="inline-flex";
+      $("recBtn").textContent="Record filtered audio";
+      $("recBtn").classList.remove("on");
+    };
+    recorder.start();
+    $("recDownload").style.display="none";
+    this.textContent="Stop recording";
+    this.classList.add("on");
+  });
+
+  /* ---------- init ---------- */
+  sizeCanvas();
+  applySettings(true);
+  renderTranscript("");
+  if(!(window.SpeechRecognition||window.webkitSpeechRecognition)){
+    statusEl.innerHTML="Microphone off · <b>note:</b> this browser has no live speech engine — Chrome on your MacBook does";
+  }
+})();
+</script>
+</body>
+</html>
