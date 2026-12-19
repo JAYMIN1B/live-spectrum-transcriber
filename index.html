@@ -154,7 +154,7 @@
 <div class="wrap">
   <aside class="sidebar">
     <div class="brand">Live Spectrum<br><span>Transcriber</span></div>
-    <div class="brand-sub">Real-time AI captioning</div>
+    <div class="brand-sub">Version 5 · Real-time AI captioning</div>
     <nav class="tabs" aria-label="Dashboard tabs">
       <button class="tab active" type="button" data-tab="transcriptPanel">Live Transcript</button>
       <button class="tab" type="button" data-tab="spectrumPanel">Spectrum</button>
@@ -312,15 +312,21 @@
       <p class="sub">Speech, spectrum detail, and AI answer preferences.</p>
       <div class="settings-grid">
         <div class="setting-box"><h3>Speech &amp; spectrum</h3><div id="settingsControls"></div></div>
-        <div class="setting-box"><h3>AI answers</h3><p class="note">Choose short, easy, detailed, or your own custom prompt. Your Gemini key stays only in this browser.</p><div id="settingsAiControls"></div></div>
+        <div class="setting-box"><h3>AI answers</h3><p class="note">Version 5 uses Chrome built-in Gemini Nano first, without an API key. Your Gemini API key is only a fallback and stays only in this browser.</p><p class="note" id="nanoStatus">Checking Chrome Gemini Nano…</p><div id="settingsAiControls"><button class="ghost" id="enableNanoBtn" type="button">Download / Enable Gemini Nano</button> </div></div>
       </div>
     </section>
   </div>
 
   <dialog id="aiSettings" aria-labelledby="aiSettingsTitle">
     <h3 id="aiSettingsTitle">AI answer settings</h3>
-    <p class="note" style="margin-top:0">Your Gemini API key and preferences are saved only in this browser. They are not uploaded to GitHub. When Auto-answer is ON, each highlighted question and a few previous transcript lines are sent to Gemini.</p>
-    <label for="geminiKey">Gemini API key</label>
+    <p class="note" style="margin-top:0">Chrome Gemini Nano runs on this MacBook and needs no API key. Your optional Gemini API key and preferences are saved only in this browser and are not uploaded to GitHub. The API fallback is used when Nano is unavailable or the question is Hindi / Hindi-English mixed.</p>
+    <label for="aiProvider">AI provider</label>
+    <select id="aiProvider">
+      <option value="auto" selected>Auto — Gemini Nano first, API fallback</option>
+      <option value="nano">Chrome Gemini Nano only (no API key)</option>
+      <option value="api">Gemini API only</option>
+    </select>
+    <label for="geminiKey">Gemini API key (fallback only)</label>
     <input id="geminiKey" type="password" autocomplete="off" placeholder="Paste your Gemini API key">
     <label for="answerStyle">Answer style</label>
     <select id="answerStyle">
@@ -339,7 +345,7 @@
     </div>
   </dialog>
 
-  <p class="foot"><b>On your MacBook:</b> open this page in <b>Chrome</b> for the best live transcription (Safari support is partial), press <b>Start listening</b>, and allow microphone access when asked. If the mic is blocked inside an app window, open the page in Chrome directly and check <code>System Settings → Privacy &amp; Security → Microphone</code>. The spectrum and filters run on your machine; speech-to-text uses your browser’s built-in engine. If Auto-answer is ON, highlighted questions and nearby transcript lines are sent to Gemini using your own API key.</p>
+  <p class="foot"><b>On your MacBook:</b> open this page in <b>Chrome</b> for the best live transcription (Safari support is partial), press <b>Start listening</b>, and allow microphone access when asked. If the mic is blocked inside an app window, open the page in Chrome directly and check <code>System Settings → Privacy &amp; Security → Microphone</code>. The spectrum and filters run on your machine; speech-to-text uses your browser’s built-in engine. If Auto-answer is ON, English questions are answered on this MacBook by Chrome Gemini Nano when available; Hindi/mixed questions or Nano failures use your Gemini API key fallback if you saved one.</p>
   </main>
 </div>
 
@@ -559,68 +565,212 @@
 
   /* ---------- AI question answers ---------- */
   var AI_STORAGE_KEY="live-spectrum-transcriber-ai-v2";
-  var aiSettings={auto:false,style:"easy",customPrompt:"",apiKey:""};
+  var aiSettings={auto:false,style:"easy",customPrompt:"",apiKey:"",provider:"auto"};
   try{
     var savedAi=JSON.parse(localStorage.getItem(AI_STORAGE_KEY)||"{}");
     if(savedAi && typeof savedAi==="object"){
       aiSettings.auto=!!savedAi.auto;
       if(["short","easy","detailed","custom"].indexOf(savedAi.style)>=0) aiSettings.style=savedAi.style;
+      if(["auto","nano","api"].indexOf(savedAi.provider)>=0) aiSettings.provider=savedAi.provider;
       aiSettings.customPrompt=typeof savedAi.customPrompt==="string"?savedAi.customPrompt:"";
       aiSettings.apiKey=typeof savedAi.apiKey==="string"?savedAi.apiKey:"";
     }
   }catch(e){}
+  var nanoState="checking";
+  var nanoSession=null;
+  var nanoSessionPromise=null;
   function saveAiSettings(){
     try{ localStorage.setItem(AI_STORAGE_KEY,JSON.stringify(aiSettings)); }catch(e){}
     updateAiUi();
+  }
+  function nanoStatusText(){
+    if(nanoState==="available") return "Chrome Gemini Nano: available on this MacBook. No API key needed.";
+    if(nanoState==="downloadable") return "Chrome Gemini Nano: download needed. Press Download / Enable Gemini Nano once.";
+    if(nanoState==="downloading") return "Chrome Gemini Nano: downloading… keep Chrome open.";
+    if(nanoState==="unavailable") return "Chrome Gemini Nano: not available in this Chrome/device. Gemini API fallback can be used.";
+    if(nanoState==="error") return "Chrome Gemini Nano: could not start. Gemini API fallback can be used.";
+    return "Checking Chrome Gemini Nano…";
   }
   function updateAiUi(){
     var btn=$("autoAnswerBtn");
     btn.textContent="Auto-answer: "+(aiSettings.auto?"ON":"OFF");
     btn.classList.toggle("on",aiSettings.auto);
     btn.setAttribute("aria-pressed",aiSettings.auto?"true":"false");
-    $("aiStatus").textContent=aiSettings.auto
-      ? (aiSettings.apiKey?"Highlighted questions will be answered in English.":"Add your Gemini API key in AI settings.")
-      : "Questions are highlighted. Auto-answer is off.";
+    var nanoEl=$("nanoStatus");
+    if(nanoEl) nanoEl.textContent=nanoStatusText();
+    var enableBtn=$("enableNanoBtn");
+    if(enableBtn){
+      enableBtn.disabled=(nanoState==="available"||nanoState==="downloading"||nanoState==="checking");
+      enableBtn.textContent=nanoState==="available"?"Gemini Nano enabled":(nanoState==="downloading"?"Downloading Gemini Nano…":"Download / Enable Gemini Nano");
+    }
+    if(!aiSettings.auto){
+      $("aiStatus").textContent="Questions are highlighted. Auto-answer is off.";
+    }else if(aiSettings.provider==="api"){
+      $("aiStatus").textContent=aiSettings.apiKey?"Highlighted questions will be answered by Gemini API.":"Add your Gemini API key in AI settings.";
+    }else if(aiSettings.provider==="nano"){
+      $("aiStatus").textContent=nanoState==="available"?"Highlighted questions will be answered by Chrome Gemini Nano.":"Enable Gemini Nano in Settings.";
+    }else{
+      $("aiStatus").textContent=nanoState==="available"
+        ? "English questions use Gemini Nano. Hindi/mixed questions use API fallback."
+        : (aiSettings.apiKey?"Gemini Nano is not ready, so API fallback will be used.":"Enable Gemini Nano in Settings, or add an API fallback key.");
+    }
   }
-  function isQuestion(text){
-    var t=(text||"").trim().toLowerCase();
-    if(!t) return false;
-    if(/[?？]\s*$/.test(t)) return true;
-    if(/^(what|why|how|when|where|which|who|whom|whose|can|could|would|should|is|are|was|were|do|does|did|will|shall|may|might|have|has|had)\b/.test(t)) return true;
-    if(/^(kya|kyun|kyu|kaise|kab|kahan|kaha|kaun|kis|kitna|kitni|kitne|batao|samjhao)\b/.test(t)) return true;
-    if(/\b(kya|kyun|kaise|kab|kahan|kaun)\b.*\b(hai|hain|tha|thi|hoga|hogi)\s*$/.test(t)) return true;
-    if(/^(क्या|क्यों|कैसे|कब|कहाँ|कहां|कौन|किस|कितना|कितनी|कितने|बताओ|समझाओ)(?:\s|$)/.test(t)) return true;
-    if(/^(શું|કેમ|કેવી રીતે|ક્યારે|ક્યાં|કોણ|કેટલા|કેટલી|કેટલું)(?:\s|$)/.test(t)) return true;
-    return false;
+  function nanoOptions(includeSystemPrompt){
+    var options={
+      expectedInputs:[{type:"text",languages:["en"]}],
+      expectedOutputs:[{type:"text",languages:["en"]}]
+    };
+    if(includeSystemPrompt){
+      options.initialPrompts=[{role:"system",content:"You are a helpful classroom assistant. Answer the student's question directly in clear English. Do not repeat the question. Give a complete answer, not one word."}];
+    }
+    return options;
+  }
+  function checkNanoAvailability(){
+    if(!("LanguageModel" in window) || !window.LanguageModel || typeof window.LanguageModel.availability!=="function"){
+      nanoState="unavailable"; updateAiUi(); return Promise.resolve(nanoState);
+    }
+    return window.LanguageModel.availability(nanoOptions()).then(function(state){
+      nanoState=state||"unavailable"; updateAiUi(); return nanoState;
+    }).catch(function(){
+      nanoState="error"; updateAiUi(); return nanoState;
+    });
+  }
+  function createNanoSession(){
+    if(nanoSession) return Promise.resolve(nanoSession);
+    if(nanoSessionPromise) return nanoSessionPromise;
+    if(!("LanguageModel" in window) || !window.LanguageModel || typeof window.LanguageModel.create!=="function"){
+      nanoState="unavailable"; updateAiUi();
+      return Promise.reject(new Error("Chrome Gemini Nano is not available in this browser."));
+    }
+    var options=nanoOptions(true);
+    options.monitor=function(monitor){
+      monitor.addEventListener("downloadprogress",function(e){
+        nanoState="downloading";
+        var pct=e && typeof e.loaded==="number" ? Math.round(e.loaded*100) : null;
+        var el=$("nanoStatus");
+        if(el) el.textContent="Chrome Gemini Nano: downloading"+(pct===null?"…":" "+pct+"%")+" Keep Chrome open.";
+        updateAiUi();
+        if(el && pct!==null) el.textContent="Chrome Gemini Nano: downloading "+pct+"%. Keep Chrome open.";
+      });
+    };
+    nanoSessionPromise=window.LanguageModel.create(options).then(function(session){
+      nanoSession=session; nanoState="available"; nanoSessionPromise=null; updateAiUi(); return session;
+    }).catch(function(err){
+      nanoSessionPromise=null; nanoState="error"; updateAiUi(); throw err;
+    });
+    return nanoSessionPromise;
+  }
+  function stripQuestionLead(text){
+    var t=(text||"").trim().replace(/\s+/g," ");
+    var lead=/^(?:so|okay|ok|now|well|and|but|please|students?|class|everyone|everybody|children|friends|listen|see|look|tell me|can anyone tell me|can somebody tell me|anyone tell me|somebody tell me|my question is|the question is|i ask you|i am asking|answer me|explain|define|describe)[\s,:\-]+/i;
+    var previous;
+    do{ previous=t; t=t.replace(lead,"").trim(); }while(t!==previous);
+    return t;
+  }
+  function extractQuestion(text){
+    var original=(text||"").trim().replace(/\s+/g," ");
+    if(!original) return "";
+    var cleaned=stripQuestionLead(original);
+    var english=/\b(what|why|how|when|where|which|who|whom|whose|can|could|would|should|is|are|was|were|do|does|did|will|shall|may|might|have|has|had)\b[\s\S]*$/i;
+    if(/^(what|why|how|when|where|which|who|whom|whose|can|could|would|should|is|are|was|were|do|does|did|will|shall|may|might|have|has|had)\b/i.test(cleaned)) return cleaned;
+    if(/\b(tell me|explain|define|describe|answer|ask|question)\b/i.test(original)){
+      var embedded=cleaned.match(english);
+      if(embedded) return embedded[0].trim();
+    }
+    if(/^(kya|kyun|kyu|kaise|kab|kahan|kaha|kaun|kis|kitna|kitni|kitne|batao|samjhao)\b/i.test(cleaned)) return cleaned;
+    var romanHindi=cleaned.match(/\b(kya|kyun|kyu|kaise|kab|kahan|kaha|kaun|kis|kitna|kitni|kitne)\b[\s\S]*\b(hai|hain|tha|thi|hoga|hogi)\s*[?？]?\s*$/i);
+    if(romanHindi) return romanHindi[0].trim();
+    var devanagari=cleaned.match(/(क्या|क्यों|कैसे|कब|कहाँ|कहां|कौन|किस|कितना|कितनी|कितने|बताओ|समझाओ)[\s\S]*$/);
+    if(devanagari) return devanagari[0].trim();
+    var gujarati=cleaned.match(/(શું|કેમ|કેવી રીતે|ક્યારે|ક્યાં|કોણ|કેટલા|કેટલી|કેટલું)[\s\S]*$/);
+    if(gujarati) return gujarati[0].trim();
+    if(/[?？]\s*$/.test(cleaned)) return cleaned;
+    return "";
+  }
+  function isQuestion(text){ return !!extractQuestion(text); }
+  function normalizedQuestion(text){
+    return extractQuestion(text).toLowerCase()
+      .replace(/[?？.,!;:'"“”‘’()\[\]{}]/g," ")
+      .replace(/\b(so|okay|ok|now|well|please|students|student|class|everyone|tell|me)\b/g," ")
+      .replace(/\s+/g," ").trim();
+  }
+  function needsApiForLanguage(question){
+    return /[\u0900-\u097F\u0A80-\u0AFF]/.test(question) ||
+      /\b(kya|kyun|kyu|kaise|kab|kahan|kaha|kaun|kis|kitna|kitni|kitne|batao|samjhao|hai|hain|hota|hoti|hote)\b/i.test(question);
   }
   function answerInstruction(){
-    if(aiSettings.style==="short") return "Answer in English in 1-2 short sentences.";
+    if(aiSettings.style==="short") return "Answer in English in 2-3 complete short sentences. Do not answer in one word.";
     if(aiSettings.style==="detailed") return "Answer in clear, detailed English with the key points and an example if useful.";
-    if(aiSettings.style==="custom" && aiSettings.customPrompt.trim()) return aiSettings.customPrompt.trim()+" Answer in English.";
-    return "Answer in easy, simple English that a student can understand quickly.";
+    if(aiSettings.style==="custom" && aiSettings.customPrompt.trim()) return aiSettings.customPrompt.trim()+" Answer in English with a complete answer.";
+    return "Answer in easy, simple English that a student can understand quickly. Use 3-5 complete sentences.";
   }
-  function answerQuestion(index){
-    var line=lines[index];
-    if(!line || !isQuestion(line.text) || line.aiState==="loading" || line.aiState==="done") return;
-    if(!aiSettings.apiKey){
-      line.aiState="error";
-      line.answer="Add your Gemini API key in AI settings to use Auto-answer.";
-      renderTranscript("");
-      return;
-    }
-    line.aiState="loading";
-    line.answer="Thinking…";
-    renderTranscript("");
+  function buildPrompt(index,question){
     var context=lines.slice(Math.max(0,index-2),index).map(function(l){return l.text;}).join("\n");
-    var prompt=answerInstruction()+"\n\nThe teacher may speak Hindi, English, or mixed Hindi-English. Understand the question and answer only the question. Use the context only if it helps.\n\nContext:\n"+(context||"(none)")+"\n\nQuestion:\n"+line.text;
-    fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",{
+    return answerInstruction()+"\n\nThe teacher may speak Hindi, English, or mixed Hindi-English. Understand the question and answer only the question. Use the context only if it helps. Never stop after one word.\n\nContext:\n"+(context||"(none)")+"\n\nQuestion:\n"+question;
+  }
+  function isUsableAnswer(answer){
+    var clean=(answer||"").trim();
+    return clean.length>=25 && clean.split(/\s+/).filter(Boolean).length>=5;
+  }
+  function answerWithNano(index,question,line){
+    return createNanoSession().then(function(baseSession){
+      var sessionPromise=(baseSession && typeof baseSession.clone==="function")
+        ? baseSession.clone().catch(function(){return baseSession;})
+        : Promise.resolve(baseSession);
+      return sessionPromise.then(function(session){
+        var prompt=buildPrompt(index,question);
+        var streamed="";
+        function finish(answer){
+          if(session!==baseSession && session && typeof session.destroy==="function"){
+            try{ session.destroy(); }catch(e){}
+          }
+          return (answer||"").trim();
+        }
+        if(session && typeof session.promptStreaming==="function"){
+          var stream=session.promptStreaming(prompt);
+          var iterator=stream[Symbol.asyncIterator]();
+          function readNext(){
+            return iterator.next().then(function(result){
+              if(result.done) return finish(streamed);
+              var chunk=typeof result.value==="string" ? result.value : String(result.value||"");
+              if(chunk){
+                if(streamed && chunk.indexOf(streamed)===0) streamed=chunk;
+                else streamed+=chunk;
+                line.answer=streamed.trim()||"Thinking with Gemini Nano…";
+                line.answerSource="Gemini Nano";
+                renderTranscript("");
+              }
+              return readNext();
+            });
+          }
+          return readNext();
+        }
+        return session.prompt(prompt).then(finish);
+      });
+    }).then(function(answer){
+      if(isUsableAnswer(answer)) return answer;
+      return createNanoSession().then(function(session){
+        return session.prompt(buildPrompt(index,question)+"\n\nYour previous answer was incomplete. Give the full answer now in complete sentences.");
+      }).then(function(retryAnswer){
+        retryAnswer=(retryAnswer||"").trim();
+        if(!isUsableAnswer(retryAnswer)) throw new Error("Gemini Nano returned an incomplete answer.");
+        return retryAnswer;
+      });
+    });
+  }
+  function answerWithGeminiApi(index,question,attempt){
+    if(!aiSettings.apiKey) return Promise.reject(new Error("Add your Gemini API key in AI settings to use the API fallback."));
+    var prompt=buildPrompt(index,question)+(attempt?"\n\nYour previous answer was incomplete. Give the full answer now in complete sentences.":"");
+    var maxTokens=aiSettings.style==="detailed"?900:(aiSettings.style==="short"?220:(aiSettings.style==="custom"?500:420));
+    if(attempt) maxTokens=Math.max(maxTokens,500);
+    return fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",{
       method:"POST",
       headers:{"Content-Type":"application/json","x-goog-api-key":aiSettings.apiKey},
-      body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.3,maxOutputTokens:aiSettings.style==="detailed"?600:(aiSettings.style==="short"?120:240)}})
+      body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.2,maxOutputTokens:maxTokens}})
     }).then(function(res){
       return res.json().catch(function(){return {};}).then(function(data){
         if(!res.ok){
-          var msg=data && data.error && data.error.message ? data.error.message : "Gemini could not answer right now.";
+          var msg=data && data.error && data.error.message ? data.error.message : "Gemini API could not answer right now.";
           throw new Error(msg);
         }
         return data;
@@ -628,22 +778,91 @@
     }).then(function(data){
       var parts=data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
       var answer=parts ? parts.map(function(part){return part.text||"";}).join("").trim() : "";
-      if(!answer) throw new Error("Gemini returned an empty answer.");
+      if(isUsableAnswer(answer)) return answer;
+      if(!attempt) return answerWithGeminiApi(index,question,1);
+      throw new Error("Gemini API returned an incomplete answer.");
+    });
+  }
+  function updateDuplicateAnswers(key,answer,source){
+    lines.forEach(function(other){
+      if(other.aiState==="duplicate" && normalizedQuestion(other.text)===key){
+        other.answer="Already answered above. "+answer;
+        other.answerSource=source||"Previous answer";
+      }
+    });
+  }
+  function answerQuestion(index){
+    var line=lines[index];
+    var question=line ? extractQuestion(line.text) : "";
+    if(!line || !question || line.aiState==="loading" || line.aiState==="done" || line.aiState==="duplicate") return;
+    var key=normalizedQuestion(line.text);
+    for(var i=0;i<index;i++){
+      var previous=lines[i];
+      if(normalizedQuestion(previous.text)===key && (previous.aiState==="done" || previous.aiState==="loading")){
+        line.aiState="duplicate";
+        line.answerSource="Previous answer";
+        line.answer=previous.aiState==="done"
+          ? "Already answered above. "+previous.answer
+          : "Already asked above. Waiting for that answer…";
+        renderTranscript("");
+        return;
+      }
+    }
+    line.aiState="loading";
+    line.answer="Thinking…";
+    line.answerSource="";
+    renderTranscript("");
+    var useApiFirst=aiSettings.provider==="api" || (aiSettings.provider==="auto" && needsApiForLanguage(question) && !!aiSettings.apiKey);
+    var work;
+    if(useApiFirst){
+      line.answerSource="Gemini API";
+      work=answerWithGeminiApi(index,question,0);
+    }else if(aiSettings.provider==="nano"){
+      line.answerSource="Gemini Nano";
+      work=answerWithNano(index,question,line);
+    }else if(nanoState==="available" || nanoSession){
+      line.answerSource="Gemini Nano";
+      work=answerWithNano(index,question,line).catch(function(nanoError){
+        if(!aiSettings.apiKey) throw nanoError;
+        line.answer="Gemini Nano failed. Trying Gemini API fallback…";
+        line.answerSource="Gemini API";
+        renderTranscript("");
+        return answerWithGeminiApi(index,question,0);
+      });
+    }else if(aiSettings.apiKey){
+      line.answerSource="Gemini API";
+      work=answerWithGeminiApi(index,question,0);
+    }else{
+      work=Promise.reject(new Error("Gemini Nano is not ready. Open Settings and press Download / Enable Gemini Nano, or add a Gemini API fallback key."));
+    }
+    work.then(function(answer){
       line.aiState="done";
       line.answer=answer;
+      updateDuplicateAnswers(key,answer,line.answerSource);
       renderTranscript("");
     }).catch(function(err){
       line.aiState="error";
-      line.answer="AI answer failed: "+(err && err.message ? err.message : "Please check your API key and internet connection.");
+      line.answer="AI answer failed: "+(err && err.message ? err.message : "Please check Gemini Nano, your API fallback key, and internet connection.");
       renderTranscript("");
     });
   }
   $("autoAnswerBtn").addEventListener("click",function(){
     aiSettings.auto=!aiSettings.auto;
     saveAiSettings();
-    if(aiSettings.auto && !aiSettings.apiKey) openAiSettings();
+    if(aiSettings.auto && aiSettings.provider!=="nano" && nanoState!=="available" && !aiSettings.apiKey) openAiSettings();
+  });
+  $("enableNanoBtn").addEventListener("click",function(){
+    nanoState="downloading"; updateAiUi();
+    createNanoSession().then(function(){
+      nanoState="available"; updateAiUi();
+    }).catch(function(err){
+      nanoState="error"; updateAiUi();
+      var el=$("nanoStatus");
+      if(el) el.textContent="Chrome Gemini Nano could not start: "+(err && err.message ? err.message : "not supported on this Chrome/device.");
+    });
   });
   function openAiSettings(){
+    $("aiProvider").value=aiSettings.provider;
     $("geminiKey").value=aiSettings.apiKey;
     $("answerStyle").value=aiSettings.style;
     $("customPrompt").value=aiSettings.customPrompt;
@@ -658,6 +877,7 @@
     saveAiSettings();
   });
   $("saveAiSettingsBtn").addEventListener("click",function(){
+    aiSettings.provider=$("aiProvider").value;
     aiSettings.apiKey=$("geminiKey").value.trim();
     aiSettings.style=$("answerStyle").value;
     aiSettings.customPrompt=$("customPrompt").value.trim();
@@ -665,6 +885,7 @@
     $("aiSettings").close();
   });
   updateAiUi();
+  checkNanoAvailability();
 
   /* ---------- transcript ---------- */
   function renderTranscript(interim){
@@ -673,7 +894,7 @@
       var question=isQuestion(l.text);
       html+='<div class="line'+(question?' question':'')+'"><span class="ts">'+fmtClock(l.t)+'</span>'+(question?'<span class="q-badge">Question</span>':'')+escapeHtml(l.text);
       if(question && l.answer){
-        html+='<div class="ai-answer'+(l.aiState==="error"?' error':'')+'" contenteditable="false"><b>AI answer:</b> '+escapeHtml(l.answer)+'</div>';
+        html+='<div class="ai-answer'+(l.aiState==="error"?' error':'')+'" contenteditable="false"><b>AI answer'+(l.answerSource?' ('+escapeHtml(l.answerSource)+')':'')+':</b> '+escapeHtml(l.answer)+'</div>';
       }
       html+='</div>';
     });
@@ -684,7 +905,7 @@
     transcriptEl.innerHTML=html;
     var qa=lines.filter(function(l){return isQuestion(l.text);});
     $("qaList").innerHTML=qa.length?qa.map(function(l){
-      return '<div class="qa-card"><span class="ts">'+fmtClock(l.t)+'</span><span class="q-badge">Question</span>'+escapeHtml(l.text)+(l.answer?'<div class="ai-answer'+(l.aiState==="error"?' error':'')+'"><b>AI answer:</b> '+escapeHtml(l.answer)+'</div>':'<div class="ai-answer">Waiting for answer…</div>')+'</div>';
+      return '<div class="qa-card"><span class="ts">'+fmtClock(l.t)+'</span><span class="q-badge">Question</span>'+escapeHtml(l.text)+(l.answer?'<div class="ai-answer'+(l.aiState==="error"?' error':'')+'"><b>AI answer'+(l.answerSource?' ('+escapeHtml(l.answerSource)+')':'')+':</b> '+escapeHtml(l.answer)+'</div>':'<div class="ai-answer">Waiting for answer…</div>')+'</div>';
     }).join(""):'<p class="note">No questions detected yet.</p>';
     transcriptEl.scrollTop=transcriptEl.scrollHeight;
     var words=lines.reduce(function(n,l){return n+l.text.split(/\s+/).filter(Boolean).length;},0);
@@ -701,7 +922,7 @@
       var text=clone.textContent.trim();
       if(text){
         var old=lines[i]||{};
-        next.push({t:old.t||0,text:text,answer:old.answer,aiState:old.aiState});
+        next.push({t:old.t||0,text:text,answer:old.answer,aiState:old.aiState,answerSource:old.answerSource});
       }
     });
     if(next.length) lines=next;
@@ -712,7 +933,7 @@
   function plainText(){
     return lines.map(function(l){
       var out="["+fmtClock(l.t)+"] "+(isQuestion(l.text)?"[Question] ":"")+l.text;
-      if(l.answer && l.aiState==="done") out+="\nAI answer: "+l.answer;
+      if(l.answer && (l.aiState==="done" || l.aiState==="duplicate")) out+="\nAI answer"+(l.answerSource?" ("+l.answerSource+")":"")+": "+l.answer;
       return out;
     }).join("\n\n");
   }

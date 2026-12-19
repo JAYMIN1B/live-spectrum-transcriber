@@ -34,3 +34,11 @@ Frequency filtering reduces fan rumble and hiss, but cannot fully remove student
 - Only the selected dashboard section is visible.
 - Faster AI answers with less context and answer-length limits.
 - Version 3 is preserved in `older-versions/version-3/`.
+
+## Version 5
+- Chrome built-in Gemini Nano is the main AI answer provider and needs no API key.
+- Gemini API key is kept only as a fallback for Hindi/Hindi-English mixed questions or when Nano is unavailable.
+- Question detection now handles lead-ins such as “So, what is soft computing?” and “Students, tell me what is soft computing?”
+- Repeated questions reuse the previous answer instead of calling AI again.
+- Incomplete one-word answers are retried with a stronger complete-answer prompt.
+- Version 4 is preserved in `older-versions/version-4/`.
