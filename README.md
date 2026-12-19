@@ -42,3 +42,10 @@ Frequency filtering reduces fan rumble and hiss, but cannot fully remove student
 - Repeated questions reuse the previous answer instead of calling AI again.
 - Incomplete one-word answers are retried with a stronger complete-answer prompt.
 - Version 4 is preserved in `older-versions/version-4/`.
+
+## Version 6
+- Separate tabs: Live Transcript only, Questions & Answers only, Transcript + Q&A together, and big Live Captions.
+- Live local text-file auto-save after choosing a `.txt` file once in Chrome.
+- Browser backup with restore button.
+- Simple conversation-style changes are recorded in `CHANGES.txt`.
+- Version 5 is preserved in `older-versions/version-5/`.
