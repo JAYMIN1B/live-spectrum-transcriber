@@ -28,3 +28,9 @@ Frequency filtering reduces fan rumble and hiss, but cannot fully remove student
 ## Version 3
 - Added an access-key screen before the dashboard opens.
 - Version 2 is preserved in `older-versions/version-2/`.
+
+## Version 4
+- Dark graphical dashboard with separate tabs: Live Transcript, Spectrum, Questions & Answers, and Settings.
+- Only the selected dashboard section is visible.
+- Faster AI answers with less context and answer-length limits.
+- Version 3 is preserved in `older-versions/version-3/`.
