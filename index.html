@@ -117,9 +117,29 @@
   .alert b{color:var(--amber)}
   .foot{margin-top:16px;color:var(--muted);font-size:13px;line-height:1.6}
   .foot code{font-family:var(--mono);font-size:12.5px;background:var(--chip);padding:1px 6px;border-radius:5px}
+  body.locked .wrap{display:none}
+  #accessGate{display:none;min-height:100vh;place-items:center;padding:20px;background:radial-gradient(circle at top,#12352f 0,#0c0f0e 55%)}
+  body.locked #accessGate{display:grid}
+  .access-card{width:min(420px,100%);background:#141917;border:1px solid #2a332e;border-radius:20px;padding:28px;box-shadow:0 20px 60px rgba(0,0,0,.35);color:#e7ede8}
+  .access-card h1{margin:0 0 8px;font-size:26px}
+  .access-card p{margin:0 0 20px;color:#97a49b;line-height:1.55}
+  .access-card label{display:block;font:600 13px var(--sans);margin-bottom:7px}
+  .access-card input{width:100%;background:#191f1c;color:#e7ede8;border:1px solid #2a332e;border-radius:11px;padding:12px 13px;font:600 18px var(--mono);letter-spacing:.18em;text-align:center}
+  .access-card button{width:100%;margin-top:14px;border:0;border-radius:999px;background:#1fae8a;color:#06110d;padding:13px 18px;font:700 16px var(--sans);cursor:pointer}
+  #accessError{display:none;margin-top:12px;color:#ff8a8a;font-size:14px;text-align:center}
 </style>
 </head>
-<body>
+<body class="locked">
+<section id="accessGate" aria-labelledby="accessTitle">
+  <form class="access-card" id="accessForm">
+    <h1 id="accessTitle">Live Spectrum Transcriber</h1>
+    <p>Enter the access key to open this dashboard.</p>
+    <label for="accessKey">Access key</label>
+    <input id="accessKey" type="password" inputmode="numeric" autocomplete="current-password" autofocus>
+    <button type="submit">Open dashboard</button>
+    <div id="accessError" role="alert">Wrong access key. Try again.</div>
+  </form>
+</section>
 <div class="wrap">
 
   <div class="transport">
@@ -285,6 +305,30 @@
 
   <p class="foot"><b>On your MacBook:</b> open this page in <b>Chrome</b> for the best live transcription (Safari support is partial), press <b>Start listening</b>, and allow microphone access when asked. If the mic is blocked inside an app window, open the page in Chrome directly and check <code>System Settings → Privacy &amp; Security → Microphone</code>. The spectrum and filters run on your machine; speech-to-text uses your browser’s built-in engine. If Auto-answer is ON, highlighted questions and nearby transcript lines are sent to Gemini using your own API key.</p>
 </div>
+
+<script>
+(function(){
+  "use strict";
+  var expected="87883862ad38b9e63859898bc30fb38242c8342ca26fbb56445da79a813295bf";
+  function unlock(){ document.body.classList.remove("locked"); }
+  try{ if(sessionStorage.getItem("live-spectrum-access")==="unlocked") unlock(); }catch(e){}
+  document.getElementById("accessForm").addEventListener("submit",function(ev){
+    ev.preventDefault();
+    var value=document.getElementById("accessKey").value.trim();
+    var bytes=new TextEncoder().encode("live-spectrum-access:"+value);
+    crypto.subtle.digest("SHA-256",bytes).then(function(buffer){
+      var hash=Array.from(new Uint8Array(buffer)).map(function(b){return b.toString(16).padStart(2,"0");}).join("");
+      if(hash===expected){
+        try{ sessionStorage.setItem("live-spectrum-access","unlocked"); }catch(e){}
+        unlock();
+      }else{
+        document.getElementById("accessError").style.display="block";
+        document.getElementById("accessKey").select();
+      }
+    });
+  });
+})();
+</script>
 
 <script>
 (function(){

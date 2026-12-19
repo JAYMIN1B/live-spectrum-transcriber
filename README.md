@@ -24,3 +24,7 @@ Frequency filtering reduces fan rumble and hiss, but cannot fully remove student
 - Gemini answers in English using the user's own API key, entered and saved only in their browser.
 - Answer styles: short, easy, detailed, or a custom prompt.
 - Version 1 is preserved in `older-versions/version-1/`.
+
+## Version 3
+- Added an access-key screen before the dashboard opens.
+- Version 2 is preserved in `older-versions/version-2/`.
