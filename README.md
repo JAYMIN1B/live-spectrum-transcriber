@@ -17,3 +17,10 @@ Web-based classroom live transcription prototype for MacBook.
 
 ## Limits
 Frequency filtering reduces fan rumble and hiss, but cannot fully remove student voices in the same range as the teacher. Stronger separation needs a local Mac app with AI denoise/speaker isolation. Chrome speech recognition may require internet.
+
+## Version 2
+- Detects and highlights questions in English, Hindi, mixed Hindi-English, and Gujarati.
+- Optional Auto-answer ON/OFF control.
+- Gemini answers in English using the user's own API key, entered and saved only in their browser.
+- Answer styles: short, easy, detailed, or a custom prompt.
+- Version 1 is preserved in `older-versions/version-1/`.

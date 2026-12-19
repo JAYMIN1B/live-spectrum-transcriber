@@ -95,7 +95,22 @@
   #transcript:empty::before{content:"Press Start listening and speak. Your words will appear here live, line by line, with the time each line started.";color:var(--muted);font-size:15px}
   .line{margin:0 0 12px}
   .line .ts{font:600 12px var(--mono);color:var(--accent);margin-right:9px;vertical-align:2px}
+  .line.question{background:color-mix(in srgb,var(--amber) 16%,var(--panel2));border:1px solid var(--amber);border-radius:11px;padding:10px 12px}
+  .q-badge{display:inline-block;background:var(--amber);color:#fff;border-radius:999px;padding:2px 8px;margin-right:8px;font:700 11px var(--sans);letter-spacing:.04em;text-transform:uppercase;vertical-align:2px}
+  .ai-answer{margin-top:9px;border-top:1px solid var(--line);padding-top:8px;font-size:15.5px;line-height:1.55;white-space:pre-wrap}
+  .ai-answer b{color:var(--accent)}
+  .ai-answer.error{color:var(--red)}
   #interim{color:var(--muted);font-style:italic}
+  #interim.question{font-style:normal}
+  .ai-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+  .ai-status{color:var(--muted);font-size:12.5px}
+  dialog#aiSettings{border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);width:min(520px,calc(100vw - 32px));padding:20px;box-shadow:var(--shadow)}
+  dialog#aiSettings::backdrop{background:rgba(0,0,0,.45)}
+  dialog#aiSettings h3{margin:0 0 6px;font-size:19px}
+  dialog#aiSettings label{display:block;font:600 13px var(--sans);margin-top:14px}
+  dialog#aiSettings input,dialog#aiSettings select,dialog#aiSettings textarea{width:100%;margin-top:6px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:9px 10px;font:500 14px var(--sans)}
+  dialog#aiSettings textarea{min-height:92px;resize:vertical}
+  .dialog-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:18px}
   .t-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
   .alert{display:none;margin-top:16px;border:1px solid var(--amber);border-radius:12px;padding:13px 15px;font-size:14px;line-height:1.55;background:var(--panel)}
   .alert.show{display:block}
@@ -116,7 +131,7 @@
         <option value="en-IN" selected>English (India)</option>
         <option value="en-US">English (US)</option>
         <option value="en-GB">English (UK)</option>
-        <option value="hi-IN">Hindi</option>
+        <option value="hi-IN">Hindi / Hindi-English mix</option>
         <option value="gu-IN">Gujarati</option>
       </select>
     </label>
@@ -236,12 +251,39 @@
         <button class="ghost" id="clearBtn" type="button">Clear</button>
       </div>
       <div class="t-meta" id="tMeta">0 words · 0 lines</div>
+      <div class="ai-bar">
+        <button class="ghost" id="autoAnswerBtn" type="button" aria-pressed="false">Auto-answer: OFF</button>
+        <button class="ghost" id="aiSettingsBtn" type="button">AI settings</button>
+        <span class="ai-status" id="aiStatus">Questions are highlighted. Auto-answer is off.</span>
+      </div>
       <div id="transcript" aria-live="polite"></div>
-      <p class="note">Text appears as you speak — pale italic words are still being decided, then they lock in as a timestamped line. You can click into the transcript and fix any word by hand.</p>
+      <p class="note">Text appears as you speak — pale italic words are still being decided, then they lock in as a timestamped line. Detected questions are highlighted. You can click into the transcript and fix any word by hand.</p>
     </section>
   </div>
 
-  <p class="foot"><b>On your MacBook:</b> open this page in <b>Chrome</b> for the best live transcription (Safari support is partial), press <b>Start listening</b>, and allow microphone access when asked. If the mic is blocked inside an app window, open the page in Chrome directly and check <code>System Settings → Privacy &amp; Security → Microphone</code>. Nothing is uploaded by this page itself — the spectrum and filters run on your machine; speech-to-text uses your browser’s built-in engine.</p>
+  <dialog id="aiSettings" aria-labelledby="aiSettingsTitle">
+    <h3 id="aiSettingsTitle">AI answer settings</h3>
+    <p class="note" style="margin-top:0">Your Gemini API key and preferences are saved only in this browser. They are not uploaded to GitHub. When Auto-answer is ON, each highlighted question and a few previous transcript lines are sent to Gemini.</p>
+    <label for="geminiKey">Gemini API key</label>
+    <input id="geminiKey" type="password" autocomplete="off" placeholder="Paste your Gemini API key">
+    <label for="answerStyle">Answer style</label>
+    <select id="answerStyle">
+      <option value="short">Short answer</option>
+      <option value="easy" selected>Easy answer</option>
+      <option value="detailed">Detailed answer</option>
+      <option value="custom">My custom prompt</option>
+    </select>
+    <label for="customPrompt">Custom prompt</label>
+    <textarea id="customPrompt" placeholder="Example: Answer in simple English with one example."></textarea>
+    <p class="note">Answers are always requested in English, even when the question is Hindi or mixed Hindi-English.</p>
+    <div class="dialog-actions">
+      <button class="ghost" id="removeKeyBtn" type="button">Remove saved key</button>
+      <button class="ghost" id="cancelAiSettingsBtn" type="button">Cancel</button>
+      <button class="ghost on" id="saveAiSettingsBtn" type="button">Save settings</button>
+    </div>
+  </dialog>
+
+  <p class="foot"><b>On your MacBook:</b> open this page in <b>Chrome</b> for the best live transcription (Safari support is partial), press <b>Start listening</b>, and allow microphone access when asked. If the mic is blocked inside an app window, open the page in Chrome directly and check <code>System Settings → Privacy &amp; Security → Microphone</code>. The spectrum and filters run on your machine; speech-to-text uses your browser’s built-in engine. If Auto-answer is ON, highlighted questions and nearby transcript lines are sent to Gemini using your own API key.</p>
 </div>
 
 <script>
@@ -434,13 +476,130 @@
     rafId=requestAnimationFrame(loop);
   }
 
+  /* ---------- AI question answers ---------- */
+  var AI_STORAGE_KEY="live-spectrum-transcriber-ai-v2";
+  var aiSettings={auto:false,style:"easy",customPrompt:"",apiKey:""};
+  try{
+    var savedAi=JSON.parse(localStorage.getItem(AI_STORAGE_KEY)||"{}");
+    if(savedAi && typeof savedAi==="object"){
+      aiSettings.auto=!!savedAi.auto;
+      if(["short","easy","detailed","custom"].indexOf(savedAi.style)>=0) aiSettings.style=savedAi.style;
+      aiSettings.customPrompt=typeof savedAi.customPrompt==="string"?savedAi.customPrompt:"";
+      aiSettings.apiKey=typeof savedAi.apiKey==="string"?savedAi.apiKey:"";
+    }
+  }catch(e){}
+  function saveAiSettings(){
+    try{ localStorage.setItem(AI_STORAGE_KEY,JSON.stringify(aiSettings)); }catch(e){}
+    updateAiUi();
+  }
+  function updateAiUi(){
+    var btn=$("autoAnswerBtn");
+    btn.textContent="Auto-answer: "+(aiSettings.auto?"ON":"OFF");
+    btn.classList.toggle("on",aiSettings.auto);
+    btn.setAttribute("aria-pressed",aiSettings.auto?"true":"false");
+    $("aiStatus").textContent=aiSettings.auto
+      ? (aiSettings.apiKey?"Highlighted questions will be answered in English.":"Add your Gemini API key in AI settings.")
+      : "Questions are highlighted. Auto-answer is off.";
+  }
+  function isQuestion(text){
+    var t=(text||"").trim().toLowerCase();
+    if(!t) return false;
+    if(/[?？]\s*$/.test(t)) return true;
+    if(/^(what|why|how|when|where|which|who|whom|whose|can|could|would|should|is|are|was|were|do|does|did|will|shall|may|might|have|has|had)\b/.test(t)) return true;
+    if(/^(kya|kyun|kyu|kaise|kab|kahan|kaha|kaun|kis|kitna|kitni|kitne|batao|samjhao)\b/.test(t)) return true;
+    if(/\b(kya|kyun|kaise|kab|kahan|kaun)\b.*\b(hai|hain|tha|thi|hoga|hogi)\s*$/.test(t)) return true;
+    if(/^(क्या|क्यों|कैसे|कब|कहाँ|कहां|कौन|किस|कितना|कितनी|कितने|बताओ|समझाओ)(?:\s|$)/.test(t)) return true;
+    if(/^(શું|કેમ|કેવી રીતે|ક્યારે|ક્યાં|કોણ|કેટલા|કેટલી|કેટલું)(?:\s|$)/.test(t)) return true;
+    return false;
+  }
+  function answerInstruction(){
+    if(aiSettings.style==="short") return "Answer in English in 1-2 short sentences.";
+    if(aiSettings.style==="detailed") return "Answer in clear, detailed English with the key points and an example if useful.";
+    if(aiSettings.style==="custom" && aiSettings.customPrompt.trim()) return aiSettings.customPrompt.trim()+" Answer in English.";
+    return "Answer in easy, simple English that a student can understand quickly.";
+  }
+  function answerQuestion(index){
+    var line=lines[index];
+    if(!line || !isQuestion(line.text) || line.aiState==="loading" || line.aiState==="done") return;
+    if(!aiSettings.apiKey){
+      line.aiState="error";
+      line.answer="Add your Gemini API key in AI settings to use Auto-answer.";
+      renderTranscript("");
+      return;
+    }
+    line.aiState="loading";
+    line.answer="Thinking…";
+    renderTranscript("");
+    var context=lines.slice(Math.max(0,index-5),index).map(function(l){return l.text;}).join("\n");
+    var prompt=answerInstruction()+"\n\nThe teacher may speak Hindi, English, or mixed Hindi-English. Understand the question and answer only the question. Use the context only if it helps.\n\nContext:\n"+(context||"(none)")+"\n\nQuestion:\n"+line.text;
+    fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",{
+      method:"POST",
+      headers:{"Content-Type":"application/json","x-goog-api-key":aiSettings.apiKey},
+      body:JSON.stringify({contents:[{parts:[{text:prompt}]}]})
+    }).then(function(res){
+      return res.json().catch(function(){return {};}).then(function(data){
+        if(!res.ok){
+          var msg=data && data.error && data.error.message ? data.error.message : "Gemini could not answer right now.";
+          throw new Error(msg);
+        }
+        return data;
+      });
+    }).then(function(data){
+      var parts=data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
+      var answer=parts ? parts.map(function(part){return part.text||"";}).join("").trim() : "";
+      if(!answer) throw new Error("Gemini returned an empty answer.");
+      line.aiState="done";
+      line.answer=answer;
+      renderTranscript("");
+    }).catch(function(err){
+      line.aiState="error";
+      line.answer="AI answer failed: "+(err && err.message ? err.message : "Please check your API key and internet connection.");
+      renderTranscript("");
+    });
+  }
+  $("autoAnswerBtn").addEventListener("click",function(){
+    aiSettings.auto=!aiSettings.auto;
+    saveAiSettings();
+    if(aiSettings.auto && !aiSettings.apiKey) openAiSettings();
+  });
+  function openAiSettings(){
+    $("geminiKey").value=aiSettings.apiKey;
+    $("answerStyle").value=aiSettings.style;
+    $("customPrompt").value=aiSettings.customPrompt;
+    var dialog=$("aiSettings");
+    if(dialog.showModal) dialog.showModal(); else dialog.setAttribute("open","");
+  }
+  $("aiSettingsBtn").addEventListener("click",openAiSettings);
+  $("cancelAiSettingsBtn").addEventListener("click",function(){ $("aiSettings").close(); });
+  $("removeKeyBtn").addEventListener("click",function(){
+    aiSettings.apiKey="";
+    $("geminiKey").value="";
+    saveAiSettings();
+  });
+  $("saveAiSettingsBtn").addEventListener("click",function(){
+    aiSettings.apiKey=$("geminiKey").value.trim();
+    aiSettings.style=$("answerStyle").value;
+    aiSettings.customPrompt=$("customPrompt").value.trim();
+    saveAiSettings();
+    $("aiSettings").close();
+  });
+  updateAiUi();
+
   /* ---------- transcript ---------- */
   function renderTranscript(interim){
     var html="";
     lines.forEach(function(l){
-      html+='<p class="line"><span class="ts">'+fmtClock(l.t)+'</span>'+escapeHtml(l.text)+'</p>';
+      var question=isQuestion(l.text);
+      html+='<div class="line'+(question?' question':'')+'"><span class="ts">'+fmtClock(l.t)+'</span>'+(question?'<span class="q-badge">Question</span>':'')+escapeHtml(l.text);
+      if(question && l.answer){
+        html+='<div class="ai-answer'+(l.aiState==="error"?' error':'')+'" contenteditable="false"><b>AI answer:</b> '+escapeHtml(l.answer)+'</div>';
+      }
+      html+='</div>';
     });
-    if(interim) html+='<p class="line" id="interim">'+escapeHtml(interim)+'</p>';
+    if(interim){
+      var interimQuestion=isQuestion(interim);
+      html+='<div class="line'+(interimQuestion?' question':'')+'" id="interim">'+(interimQuestion?'<span class="q-badge">Question</span>':'')+escapeHtml(interim)+'</div>';
+    }
     transcriptEl.innerHTML=html;
     transcriptEl.scrollTop=transcriptEl.scrollHeight;
     var words=lines.reduce(function(n,l){return n+l.text.split(/\s+/).filter(Boolean).length;},0);
@@ -452,9 +611,13 @@
     var ps=transcriptEl.querySelectorAll(".line:not(#interim)");
     var next=[];
     ps.forEach(function(p,i){
-      var ts=p.querySelector(".ts");
-      var text=p.textContent.replace(ts?ts.textContent:"","").trim();
-      if(text) next.push({t:lines[i]?lines[i].t:0,text:text});
+      var clone=p.cloneNode(true);
+      clone.querySelectorAll(".ts,.q-badge,.ai-answer").forEach(function(el){ el.remove(); });
+      var text=clone.textContent.trim();
+      if(text){
+        var old=lines[i]||{};
+        next.push({t:old.t||0,text:text,answer:old.answer,aiState:old.aiState});
+      }
     });
     if(next.length) lines=next;
   });
@@ -462,7 +625,11 @@
   transcriptEl.setAttribute("spellcheck","false");
 
   function plainText(){
-    return lines.map(function(l){return "["+fmtClock(l.t)+"] "+l.text;}).join("\n");
+    return lines.map(function(l){
+      var out="["+fmtClock(l.t)+"] "+(isQuestion(l.text)?"[Question] ":"")+l.text;
+      if(l.answer && l.aiState==="done") out+="\nAI answer: "+l.answer;
+      return out;
+    }).join("\n\n");
   }
   $("copyBtn").addEventListener("click",function(){
     var txt=plainText(); if(!txt) return;
@@ -494,7 +661,10 @@
         var r=ev.results[i];
         if(r.isFinal){
           var text=r[0].transcript.trim();
-          if(text) lines.push({t:(Date.now()-startAt)/1000,text:text});
+          if(text){
+            lines.push({t:(Date.now()-startAt)/1000,text:text});
+            if(aiSettings.auto && isQuestion(text)) answerQuestion(lines.length-1);
+          }
         } else interim+=r[0].transcript;
       }
       renderTranscript(interim.trim());
