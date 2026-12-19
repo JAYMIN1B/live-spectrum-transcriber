@@ -1,0 +1,667 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Live Spectrum Transcriber</title>
+<style>
+  button, select, input:not([type="checkbox"],[type="radio"]) { min-height: 2.25rem; }
+  body { padding-bottom: max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)); }
+</style>
+<style>
+  :root{
+    --bg:#e8eae6; --panel:#f4f5f1; --panel2:#ffffff; --ink:#161a17; --muted:#5d665f;
+    --line:#cfd4cc; --accent:#0e7c66; --accent-ink:#ffffff; --amber:#b96a00; --red:#c22e2e;
+    --scope:#101613; --scope-grid:rgba(180,220,200,.14); --scope-text:#9db8a8;
+    --raw:rgba(160,175,165,.45); --live:#2ee6a8; --cut:rgba(226,84,84,.16);
+    --chip:#e2e6df; --shadow:0 1px 3px rgba(20,30,25,.12);
+    --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0c0f0e; --panel:#141917; --panel2:#191f1c; --ink:#e7ede8; --muted:#97a49b;
+      --line:#2a332e; --accent:#1fae8a; --accent-ink:#06110d; --amber:#e09543; --red:#e05a5a;
+      --scope:#0a0e0c; --chip:#202824; --shadow:none;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1240px;margin:0 auto;padding:18px 18px 40px}
+
+  /* transport bar */
+  .transport{display:flex;flex-wrap:wrap;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:var(--shadow)}
+  .rec-btn{display:inline-flex;align-items:center;gap:10px;border:0;border-radius:999px;background:var(--accent);color:var(--accent-ink);font:600 16px var(--sans);padding:12px 24px;cursor:pointer;min-height:48px}
+  .rec-btn .dot{width:12px;height:12px;border-radius:50%;background:currentColor;flex:none}
+  .rec-btn.live{background:var(--red);color:#fff}
+  .rec-btn.live .dot{animation:pulse 1.2s ease-in-out infinite}
+  @keyframes pulse{50%{opacity:.25}}
+  @media (prefers-reduced-motion:reduce){.rec-btn.live .dot{animation:none}}
+  .status{font:500 13px var(--mono);color:var(--muted)}
+  .status b{color:var(--ink)}
+  .transport .spacer{flex:1}
+  label.fld{display:flex;flex-direction:column;gap:3px;font:600 11px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  select,input[type=number]{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:7px 10px;font:500 14px var(--sans)}
+  .ghost{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:9px 16px;font:600 14px var(--sans);cursor:pointer}
+  .ghost:disabled{opacity:.45;cursor:default}
+  .ghost.on{border-color:var(--accent);color:var(--accent)}
+
+  .grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr);gap:16px;margin-top:16px;align-items:start}
+  @media (max-width:880px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:var(--shadow)}
+  .card h2{margin:0 0 4px;font-size:17px;letter-spacing:-.01em}
+  .card .sub{margin:0 0 14px;color:var(--muted);font-size:13.5px;line-height:1.45}
+
+  /* scope */
+  .scope-wrap{background:var(--scope);border-radius:12px;padding:10px 10px 4px;position:relative}
+  canvas#scope{width:100%;height:300px;display:block}
+  @media (max-width:560px){canvas#scope{height:220px}}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;padding:8px 4px 8px;font:500 12px var(--mono);color:var(--scope-text)}
+  .legend .sw{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
+  .readouts{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+  @media (max-width:560px){.readouts{grid-template-columns:repeat(2,1fr)}}
+  .ro{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:9px 12px}
+  .ro .k{font:600 10.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+  .ro .v{font:600 19px var(--mono);margin-top:2px;white-space:nowrap}
+  .ro .v small{font-size:12px;color:var(--muted);font-weight:500}
+  .gate-open{color:var(--accent)} .gate-closed{color:var(--amber)}
+
+  /* presets */
+  .presets{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 4px}
+  .preset{border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:999px;padding:8px 15px;font:600 13.5px var(--sans);cursor:pointer;min-height:38px}
+  .preset.active{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+
+  /* sliders */
+  .ctl{margin-top:18px}
+  .ctl-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .ctl-head label{font:600 14.5px var(--sans)}
+  .ctl-head .hint{color:var(--muted);font-size:12.5px}
+  .ctl-val{display:flex;align-items:center;gap:6px;font:600 13px var(--mono);color:var(--muted)}
+  .ctl-val input{width:92px;text-align:right;font-family:var(--mono);padding:5px 8px}
+  input[type=range]{width:100%;height:36px;accent-color:var(--accent);cursor:pointer;margin:2px 0 0}
+  .scale{display:flex;justify-content:space-between;font:500 11px var(--mono);color:var(--muted);margin-top:-4px}
+  .passband{margin-top:16px;background:var(--chip);border-radius:11px;padding:11px 14px;font:500 13.5px var(--mono);line-height:1.55}
+  .passband b{color:var(--accent)}
+  .note{margin-top:12px;color:var(--muted);font-size:13px;line-height:1.55}
+  .note b{color:var(--ink)}
+
+  /* transcript */
+  .t-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .t-head h2{margin:0;flex:1}
+  .t-meta{font:500 12.5px var(--mono);color:var(--muted);margin:6px 0 12px}
+  #transcript{background:var(--panel2);border:1px solid var(--line);border-radius:12px;min-height:340px;max-height:56vh;overflow:auto;padding:16px;font-size:17px;line-height:1.65}
+  #transcript:empty::before{content:"Press Start listening and speak. Your words will appear here live, line by line, with the time each line started.";color:var(--muted);font-size:15px}
+  .line{margin:0 0 12px}
+  .line .ts{font:600 12px var(--mono);color:var(--accent);margin-right:9px;vertical-align:2px}
+  #interim{color:var(--muted);font-style:italic}
+  .t-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .alert{display:none;margin-top:16px;border:1px solid var(--amber);border-radius:12px;padding:13px 15px;font-size:14px;line-height:1.55;background:var(--panel)}
+  .alert.show{display:block}
+  .alert b{color:var(--amber)}
+  .foot{margin-top:16px;color:var(--muted);font-size:13px;line-height:1.6}
+  .foot code{font-family:var(--mono);font-size:12.5px;background:var(--chip);padding:1px 6px;border-radius:5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="transport">
+    <button id="toggle" class="rec-btn" type="button"><span class="dot"></span><span id="toggleLabel">Start listening</span></button>
+    <div class="status" id="status">Microphone off · <b>20 Hz – 20 kHz</b> full spectrum ready</div>
+    <div class="spacer"></div>
+    <label class="fld">Speech language
+      <select id="lang">
+        <option value="en-IN" selected>English (India)</option>
+        <option value="en-US">English (US)</option>
+        <option value="en-GB">English (UK)</option>
+        <option value="hi-IN">Hindi</option>
+        <option value="gu-IN">Gujarati</option>
+      </select>
+    </label>
+    <label class="fld">Spectrum detail (FFT)
+      <select id="fft">
+        <option value="4096">4,096 · fast</option>
+        <option value="8192">8,192</option>
+        <option value="16384" selected>16,384 · fine</option>
+        <option value="32768">32,768 · finest</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="alert" id="alert" role="alert"></div>
+
+  <div class="grid">
+    <!-- SPECTRUM + CONTROLS -->
+    <section class="card">
+      <h2>Wide spectrum — every frequency, live</h2>
+      <p class="sub">The full hearing range, <b>20 Hz to 20,000 Hz</b>, on a log scale so the voice range gets room. Grey is the raw microphone; green is what remains after your cuts. Red shading is the part you have cut off.</p>
+
+      <div class="scope-wrap">
+        <canvas id="scope" aria-label="Live frequency spectrum from 20 hertz to 20 kilohertz"></canvas>
+        <div class="legend">
+          <span><span class="sw" style="background:var(--raw)"></span>raw mic</span>
+          <span><span class="sw" style="background:var(--live)"></span>after your cuts</span>
+          <span><span class="sw" style="background:rgba(226,84,84,.55)"></span>cut off</span>
+          <span id="peakLegend">peak: —</span>
+        </div>
+      </div>
+
+      <div class="readouts">
+        <div class="ro"><div class="k">Level</div><div class="v" id="roLevel">— <small>dB</small></div></div>
+        <div class="ro"><div class="k">Loudest frequency</div><div class="v" id="roPeak">— <small>Hz</small></div></div>
+        <div class="ro"><div class="k">Noise gate</div><div class="v" id="roGate">—</div></div>
+        <div class="ro"><div class="k">Session</div><div class="v" id="roTime">00:00</div></div>
+      </div>
+
+      <div class="presets" id="presets" role="group" aria-label="Frequency presets">
+        <button class="preset" type="button" data-preset="classroom">Classroom · Teacher focus</button>
+        <button class="preset active" type="button" data-preset="full">Full spectrum</button>
+        <button class="preset" type="button" data-preset="voice">Voice focus</button>
+        <button class="preset" type="button" data-preset="speaker">Speaker only (tight)</button>
+        <button class="preset" type="button" data-preset="room">Cut room noise</button>
+      </div>
+
+      <div class="ctl">
+        <div class="ctl-head">
+          <label for="lowCut">Low cut — remove everything below</label>
+          <span class="ctl-val"><input type="number" id="lowCutNum" min="20" max="1000" step="5" value="20" aria-label="Low cut in hertz"> Hz</span>
+        </div>
+        <input type="range" id="lowCut" min="0" max="1000" step="1" value="0">
+        <div class="scale"><span>20 Hz · rumble, fan, traffic</span><span>voice starts ~85 Hz</span><span>1,000 Hz</span></div>
+        <div class="hint" style="color:var(--muted);font-size:12.5px;margin-top:4px">Raise this to kill fan hum, AC rumble, desk thumps and traffic. Too high and the voice turns thin.</div>
+      </div>
+
+      <div class="ctl">
+        <div class="ctl-head">
+          <label for="highCut">High cut — remove everything above</label>
+          <span class="ctl-val"><input type="number" id="highCutNum" min="1000" max="20000" step="100" value="20000" aria-label="High cut in hertz"> Hz</span>
+        </div>
+        <input type="range" id="highCut" min="0" max="1000" step="1" value="1000">
+        <div class="scale"><span>1,000 Hz</span><span>speech clarity 2–6 kHz</span><span>20,000 Hz · hiss</span></div>
+        <div class="hint" style="color:var(--muted);font-size:12.5px;margin-top:4px">Lower this to remove hiss, whistles and harsh high noise. Below ~6,000 Hz speech starts sounding muffled.</div>
+      </div>
+
+      <div class="ctl">
+        <div class="ctl-head">
+          <label for="gate">Noise gate — mute anything quieter than</label>
+          <span class="ctl-val"><input type="number" id="gateNum" min="-80" max="-15" step="1" value="-80" aria-label="Noise gate threshold in decibels"> dB</span>
+        </div>
+        <input type="range" id="gate" min="-80" max="-15" step="1" value="-80">
+        <div class="scale"><span>−80 dB · gate off</span><span>−45 dB · typical room</span><span>−15 dB · only loud, close speech</span></div>
+        <div class="hint" style="color:var(--muted);font-size:12.5px;margin-top:4px">This is your “only the speaker” tool: set it just above the room noise, and background sounds between words are muted. Speak, watch the Level readout, and put the gate a few dB below your voice.</div>
+      </div>
+
+      <div class="ctl">
+        <div class="ctl-head">
+          <label for="gain">Gain — filtered volume</label>
+          <span class="ctl-val"><input type="number" id="gainNum" min="0" max="300" step="5" value="100" aria-label="Gain percent"> %</span>
+        </div>
+        <input type="range" id="gain" min="0" max="300" step="1" value="100">
+        <div class="scale"><span>0%</span><span>100% · unchanged</span><span>300% · boost a quiet speaker</span></div>
+      </div>
+
+      <div class="passband" id="passband"></div>
+
+      <p class="note"><b>Honest limit:</b> frequency cuts remove rumble below the voice and hiss above it, and the gate mutes quiet background between words. But another person speaking in the same voice range (roughly 85–8,000 Hz) cannot be removed by frequency alone — no filter can tell two voices apart. Getting the MacBook closer to the speaker helps more than any slider.</p>
+      <p class="note">Your cuts shape the spectrum, the filtered recording below, and the monitor. The live text engine listens to the microphone directly, so keep the room quiet for the cleanest transcript.</p>
+
+      <div class="passband" style="font-family:var(--sans);font-size:14px">
+        <b style="color:var(--ink)">Classroom setup — get the teacher, lose the fan and chatter</b>
+        <ol style="margin:8px 0 2px;padding-left:20px;line-height:1.65">
+          <li><b>Sit near the front.</b> Halving the distance to the teacher makes their voice far louder than students behind you — no filter beats this.</li>
+          <li><b>Point the mic at the teacher.</b> A directional (cardioid) USB mic aimed forward rejects sound from the sides and back, where classmates sit.</li>
+          <li><b>Keep the mic away from students and the fan</b> — not on a shared desk edge, not under the ceiling fan's airflow.</li>
+          <li>Use the <b>Classroom · Teacher focus</b> preset, then watch the Level readout: set the noise gate just above the fan/chatter level and just below the teacher's voice.</li>
+          <li>If chatter still breaks through, raise the gate a few dB and the gain together — quiet nearby talk gets muted, the boosted teacher stays.</li>
+        </ol>
+      </div>
+      <p class="note"><b>This is a prototype.</b> Fan noise sits mostly below the voice, so the low cut removes much of it. Student chatter is human voice in the same range as the teacher, so frequency filtering and the gate can only reduce it — not fully remove it — and the browser's speech engine may hear the raw mic rather than the filtered stream. The stronger next step is a local Mac app with AI denoise and speaker isolation, which can learn one voice and suppress the rest.</p>
+
+      <div class="t-actions">
+        <button class="ghost" id="monitorBtn" type="button" disabled>Hear filtered sound</button>
+        <button class="ghost" id="recBtn" type="button" disabled>Record filtered audio</button>
+        <a class="ghost" id="recDownload" href="#" download="filtered-audio.webm" style="display:none;text-decoration:none;align-items:center">Download recording</a>
+      </div>
+      <p class="note" id="monitorNote">Use headphones for “Hear filtered sound” — through speakers it will feed back into the mic.</p>
+    </section>
+
+    <!-- TRANSCRIPT -->
+    <section class="card">
+      <div class="t-head">
+        <h2>Live transcript</h2>
+        <button class="ghost" id="copyBtn" type="button">Copy text</button>
+        <button class="ghost" id="downloadBtn" type="button">Download .txt</button>
+        <button class="ghost" id="clearBtn" type="button">Clear</button>
+      </div>
+      <div class="t-meta" id="tMeta">0 words · 0 lines</div>
+      <div id="transcript" aria-live="polite"></div>
+      <p class="note">Text appears as you speak — pale italic words are still being decided, then they lock in as a timestamped line. You can click into the transcript and fix any word by hand.</p>
+    </section>
+  </div>
+
+  <p class="foot"><b>On your MacBook:</b> open this page in <b>Chrome</b> for the best live transcription (Safari support is partial), press <b>Start listening</b>, and allow microphone access when asked. If the mic is blocked inside an app window, open the page in Chrome directly and check <code>System Settings → Privacy &amp; Security → Microphone</code>. Nothing is uploaded by this page itself — the spectrum and filters run on your machine; speech-to-text uses your browser’s built-in engine.</p>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var toggleBtn=$("toggle"), toggleLabel=$("toggleLabel"), statusEl=$("status"), alertEl=$("alert");
+  var canvas=$("scope"), ctx=canvas.getContext("2d");
+  var transcriptEl=$("transcript");
+
+  /* ---------- state ---------- */
+  var running=false, startAt=0, timer=null;
+  var audioCtx=null, stream=null, source=null;
+  var rawAnalyser=null, filtAnalyser=null, highpass=null, lowpass=null, gainNode=null, gateNode=null, monitorGain=null;
+  var rafId=null, recorder=null, recChunks=[], recDest=null, monitoring=false;
+  var recognition=null, wantRecognition=false, recognitionActive=false, recognitionRestartTimer=null;
+  var lines=[]; // {t: seconds, text}
+
+  var settings={ low:20, high:20000, gate:-80, gain:100 };
+
+  /* ---------- helpers ---------- */
+  function fmtHz(h){ return h>=1000 ? (Math.round(h/100)/10).toString().replace(/\.0$/,"")+" kHz" : Math.round(h)+" Hz"; }
+  function fmtClock(s){ s=Math.max(0,Math.floor(s)); var m=Math.floor(s/60), r=s%60; return (m<10?"0":"")+m+":"+(r<10?"0":"")+r; }
+  function showAlert(html){ alertEl.innerHTML=html; alertEl.classList.add("show"); }
+  function hideAlert(){ alertEl.classList.remove("show"); }
+  // log slider mapping: position 0..1000 -> Hz in [min,max]
+  function posToHz(pos,min,max){ return Math.round(min*Math.pow(max/min,pos/1000)); }
+  function hzToPos(hz,min,max){ return Math.round(1000*Math.log(hz/min)/Math.log(max/min)); }
+
+  /* ---------- controls ---------- */
+  var lowSlider=$("lowCut"), highSlider=$("highCut"), gateSlider=$("gate"), gainSlider=$("gain");
+  var lowNum=$("lowCutNum"), highNum=$("highCutNum"), gateNum=$("gateNum"), gainNum=$("gainNum");
+
+  function applySettings(fromPreset){
+    if(settings.low>settings.high-200) settings.low=settings.high-200;
+    lowSlider.value=hzToPos(settings.low,20,1000);
+    highSlider.value=hzToPos(settings.high,1000,20000);
+    gateSlider.value=settings.gate; gainSlider.value=settings.gain;
+    lowNum.value=settings.low; highNum.value=settings.high;
+    gateNum.value=settings.gate; gainNum.value=settings.gain;
+    if(audioCtx){
+      var t=audioCtx.currentTime;
+      highpass.frequency.setTargetAtTime(settings.low,t,0.02);
+      lowpass.frequency.setTargetAtTime(settings.high,t,0.02);
+      gainNode.gain.setTargetAtTime(settings.gain/100,t,0.02);
+    }
+    var cutLow = settings.low>20 ? "cutting below <b>"+fmtHz(settings.low)+"</b>" : "nothing cut at the bottom";
+    var cutHigh = settings.high<20000 ? "cutting above <b>"+fmtHz(settings.high)+"</b>" : "nothing cut at the top";
+    var gateTxt = settings.gate<=-79 ? "gate <b>off</b> (everything passes)" : "gate mutes below <b>"+settings.gate+" dB</b>";
+    $("passband").innerHTML="Passing <b>"+fmtHz(settings.low)+" – "+fmtHz(settings.high)+"</b> · "+cutLow+" · "+cutHigh+" · "+gateTxt+" · gain <b>"+settings.gain+"%</b>";
+    if(!fromPreset){
+      var btns=document.querySelectorAll(".preset");
+      for(var i=0;i<btns.length;i++) btns[i].classList.remove("active");
+    }
+    drawScope(); // reflect cut shading immediately, even before mic starts
+  }
+
+  lowSlider.addEventListener("input",function(){ settings.low=posToHz(+lowSlider.value,20,1000); applySettings(); });
+  highSlider.addEventListener("input",function(){ settings.high=posToHz(+highSlider.value,1000,20000); applySettings(); });
+  gateSlider.addEventListener("input",function(){ settings.gate=+gateSlider.value; applySettings(); });
+  gainSlider.addEventListener("input",function(){ settings.gain=+gainSlider.value; applySettings(); });
+  lowNum.addEventListener("change",function(){ settings.low=Math.min(1000,Math.max(20,+lowNum.value||20)); applySettings(); });
+  highNum.addEventListener("change",function(){ settings.high=Math.min(20000,Math.max(1000,+highNum.value||20000)); applySettings(); });
+  gateNum.addEventListener("change",function(){ settings.gate=Math.min(-15,Math.max(-80,+gateNum.value||-80)); applySettings(); });
+  gainNum.addEventListener("change",function(){ settings.gain=Math.min(300,Math.max(0,+gainNum.value||0)); applySettings(); });
+
+  var PRESETS={
+    classroom:{low:100, high:7000, gate:-40, gain:160},
+    full:   {low:20,  high:20000, gate:-80, gain:100},
+    voice:  {low:80,  high:8000,  gate:-48, gain:120},
+    speaker:{low:120, high:6500,  gate:-38, gain:140},
+    room:   {low:150, high:7000,  gate:-42, gain:120}
+  };
+  $("presets").addEventListener("click",function(e){
+    var b=e.target.closest(".preset"); if(!b) return;
+    var p=PRESETS[b.getAttribute("data-preset")]; if(!p) return;
+    settings={low:p.low,high:p.high,gate:p.gate,gain:p.gain};
+    var btns=document.querySelectorAll(".preset");
+    for(var i=0;i<btns.length;i++) btns[i].classList.toggle("active",btns[i]===b);
+    applySettings(true);
+  });
+
+  $("fft").addEventListener("change",function(){
+    if(rawAnalyser){ rawAnalyser.fftSize=+$("fft").value; filtAnalyser.fftSize=+$("fft").value; }
+  });
+
+  /* ---------- spectrum drawing ---------- */
+  var FMIN=20, FMAX=20000;
+  function xForFreq(f,w){ return w*Math.log(f/FMIN)/Math.log(FMAX/FMIN); }
+  var GRID=[20,50,100,250,500,1000,2000,4000,8000,20000];
+  var peaks=null;
+
+  function sizeCanvas(){
+    var r=canvas.getBoundingClientRect(), dpr=window.devicePixelRatio||1;
+    canvas.width=Math.round(r.width*dpr); canvas.height=Math.round(r.height*dpr);
+  }
+  window.addEventListener("resize",function(){ sizeCanvas(); drawScope(); });
+
+  function drawScope(){
+    var w=canvas.width, h=canvas.height; if(!w) return;
+    var dpr=window.devicePixelRatio||1;
+    ctx.clearRect(0,0,w,h);
+    var plotH=h-22*dpr;
+
+    // cut shading
+    ctx.fillStyle="rgba(226,84,84,.16)";
+    var xLow=xForFreq(settings.low,w), xHigh=xForFreq(settings.high,w);
+    if(settings.low>FMIN) ctx.fillRect(0,0,xLow,plotH);
+    if(settings.high<FMAX) ctx.fillRect(xHigh,0,w-xHigh,plotH);
+    // cut edge lines
+    ctx.fillStyle="rgba(226,84,84,.85)";
+    if(settings.low>FMIN) ctx.fillRect(xLow-1,0,2,plotH);
+    if(settings.high<FMAX) ctx.fillRect(xHigh-1,0,2,plotH);
+
+    // grid + labels
+    ctx.font=(11*dpr)+"px ui-monospace,Menlo,monospace";
+    ctx.textAlign="center";
+    GRID.forEach(function(f){
+      var x=xForFreq(f,w);
+      ctx.strokeStyle="rgba(180,220,200,.13)";
+      ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,plotH); ctx.stroke();
+      ctx.fillStyle="#8fae9c";
+      var label=f>=1000?(f/1000)+"k":String(f);
+      ctx.fillText(label,Math.min(Math.max(x,14*dpr),w-14*dpr),h-7*dpr);
+    });
+    // voice band marker
+    ctx.fillStyle="rgba(46,230,168,.55)";
+    ctx.textAlign="left";
+    ctx.fillText("voice 85 Hz–8 kHz",xForFreq(85,w)+5*dpr,14*dpr);
+
+    if(!rawAnalyser){
+      ctx.fillStyle="#7d968a"; ctx.textAlign="center";
+      ctx.font=(14*dpr)+"px -apple-system,Helvetica,sans-serif";
+      ctx.fillText(w<520*dpr?"Press Start listening":"Press Start listening — live spectrum draws here",w/2,plotH/2);
+      return;
+    }
+
+    var bins=rawAnalyser.frequencyBinCount;
+    var raw=new Uint8Array(bins), filt=new Uint8Array(bins);
+    rawAnalyser.getByteFrequencyData(raw);
+    filtAnalyser.getByteFrequencyData(filt);
+    var nyquist=audioCtx.sampleRate/2;
+    if(!peaks || peaks.length!==bins) peaks=new Float32Array(bins);
+
+    var cols=Math.floor(w/(2*dpr));
+    var peakFreq=0, peakVal=0;
+    for(var c=0;c<cols;c++){
+      var f0=FMIN*Math.pow(FMAX/FMIN,c/cols), f1=FMIN*Math.pow(FMAX/FMIN,(c+1)/cols);
+      var b0=Math.max(0,Math.floor(f0/nyquist*bins)), b1=Math.min(bins-1,Math.max(b0,Math.ceil(f1/nyquist*bins)));
+      var rv=0, fv=0;
+      for(var b=b0;b<=b1;b++){ if(raw[b]>rv)rv=raw[b]; if(filt[b]>fv)fv=filt[b]; }
+      var x=c*2*dpr, bw=Math.max(1,2*dpr-0.5);
+      // raw behind
+      ctx.fillStyle="rgba(160,175,165,.40)";
+      ctx.fillRect(x,plotH-(rv/255)*plotH,bw,(rv/255)*plotH);
+      // filtered front
+      var grad=ctx.createLinearGradient(0,plotH,0,0);
+      grad.addColorStop(0,"#0e7c66"); grad.addColorStop(0.65,"#2ee6a8"); grad.addColorStop(1,"#ffd166");
+      ctx.fillStyle=grad;
+      ctx.fillRect(x,plotH-(fv/255)*plotH,bw,(fv/255)*plotH);
+      if(fv>peakVal){ peakVal=fv; peakFreq=(f0+f1)/2; }
+    }
+    if(peakVal>28){
+      $("roPeak").innerHTML=Math.round(peakFreq).toLocaleString()+" <small>Hz</small>";
+      $("peakLegend").textContent="peak: "+fmtHz(peakFreq);
+    } else {
+      $("roPeak").innerHTML="— <small>Hz</small>";
+      $("peakLegend").textContent="peak: —";
+    }
+  }
+
+  /* ---------- level + gate loop ---------- */
+  function loop(){
+    if(!running) return;
+    drawScope();
+    // RMS level from filtered path (pre-gate analyser sits after gate, so use raw for gate decision via filt time domain is post-gate; use raw)
+    var td=new Float32Array(rawAnalyser.fftSize);
+    rawAnalyser.getFloatTimeDomainData(td);
+    var sum=0; for(var i=0;i<td.length;i++) sum+=td[i]*td[i];
+    var rms=Math.sqrt(sum/td.length);
+    var db=rms>0?20*Math.log10(rms):-100;
+    $("roLevel").innerHTML=(db<=-99?"—":Math.round(db))+" <small>dB</small>";
+    var open = settings.gate<=-79 || db>=settings.gate;
+    var t=audioCtx.currentTime;
+    gateNode.gain.setTargetAtTime(open?1:0,t,open?0.01:0.08);
+    var g=$("roGate");
+    if(settings.gate<=-79){ g.textContent="off"; g.className="v"; }
+    else if(open){ g.textContent="open"; g.className="v gate-open"; }
+    else { g.textContent="muted"; g.className="v gate-closed"; }
+    rafId=requestAnimationFrame(loop);
+  }
+
+  /* ---------- transcript ---------- */
+  function renderTranscript(interim){
+    var html="";
+    lines.forEach(function(l){
+      html+='<p class="line"><span class="ts">'+fmtClock(l.t)+'</span>'+escapeHtml(l.text)+'</p>';
+    });
+    if(interim) html+='<p class="line" id="interim">'+escapeHtml(interim)+'</p>';
+    transcriptEl.innerHTML=html;
+    transcriptEl.scrollTop=transcriptEl.scrollHeight;
+    var words=lines.reduce(function(n,l){return n+l.text.split(/\s+/).filter(Boolean).length;},0);
+    $("tMeta").textContent=words+" words · "+lines.length+" lines";
+  }
+  function escapeHtml(s){ return s.replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+  transcriptEl.addEventListener("input",function(){
+    // keep manual edits: re-read lines from DOM (timestamps preserved where present)
+    var ps=transcriptEl.querySelectorAll(".line:not(#interim)");
+    var next=[];
+    ps.forEach(function(p,i){
+      var ts=p.querySelector(".ts");
+      var text=p.textContent.replace(ts?ts.textContent:"","").trim();
+      if(text) next.push({t:lines[i]?lines[i].t:0,text:text});
+    });
+    if(next.length) lines=next;
+  });
+  transcriptEl.contentEditable="true";
+  transcriptEl.setAttribute("spellcheck","false");
+
+  function plainText(){
+    return lines.map(function(l){return "["+fmtClock(l.t)+"] "+l.text;}).join("\n");
+  }
+  $("copyBtn").addEventListener("click",function(){
+    var txt=plainText(); if(!txt) return;
+    if(navigator.clipboard) navigator.clipboard.writeText(txt);
+    $("copyBtn").textContent="Copied ✓";
+    setTimeout(function(){$("copyBtn").textContent="Copy text";},1600);
+  });
+  $("downloadBtn").addEventListener("click",function(){
+    var txt=plainText(); if(!txt) return;
+    var blob=new Blob([txt],{type:"text/plain"});
+    var a=document.createElement("a");
+    a.href=URL.createObjectURL(blob); a.download="transcript.txt"; a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href);},4000);
+  });
+  $("clearBtn").addEventListener("click",function(){ lines=[]; renderTranscript(""); });
+
+  /* ---------- speech recognition ---------- */
+  function setupRecognition(){
+    var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!SR){
+      showAlert("<b>Live text is not available in this browser.</b> The spectrum, filters and recording still work. For live transcription on your MacBook, open this page in <b>Chrome</b> (free from google.com/chrome) — it has the speech engine built in.");
+      return null;
+    }
+    var rec=new SR();
+    rec.continuous=true; rec.interimResults=true; rec.lang=$("lang").value;
+    rec.onresult=function(ev){
+      var interim="";
+      for(var i=ev.resultIndex;i<ev.results.length;i++){
+        var r=ev.results[i];
+        if(r.isFinal){
+          var text=r[0].transcript.trim();
+          if(text) lines.push({t:(Date.now()-startAt)/1000,text:text});
+        } else interim+=r[0].transcript;
+      }
+      renderTranscript(interim.trim());
+    };
+    rec.onerror=function(ev){
+      if(ev.error==="not-allowed"||ev.error==="service-not-allowed"){
+        showAlert("<b>Microphone blocked for speech recognition.</b> Allow mic access for this site in your browser (address-bar lock icon → Microphone → Allow), then press Start again. On macOS also check <b>System Settings → Privacy &amp; Security → Microphone</b> for your browser.");
+        wantRecognition=false;
+      } else if(ev.error==="network"){
+        showAlert("<b>Speech engine lost its connection.</b> Chrome's live transcription needs internet. The spectrum keeps working; text will resume when the connection is back.");
+      }
+      // "no-speech" / "aborted" are normal pauses — onend restarts us
+    };
+    rec.onstart=function(){ recognitionActive=true; };
+    rec.onend=function(){
+      recognitionActive=false;
+      if(!wantRecognition || !running) return;
+      if(window.location.protocol==="file:"){
+        wantRecognition=false;
+        showAlert("<b>Live text paused.</b> Chrome asks for microphone permission again when speech recognition restarts from a local file, so auto-restart is disabled here. Use the hosted link or localhost for continuous live text; spectrum and recording still work.");
+        return;
+      }
+      clearTimeout(recognitionRestartTimer);
+      recognitionRestartTimer=setTimeout(function(){
+        if(wantRecognition && running && !recognitionActive){
+          try{ rec.start(); }catch(e){ /* already starting */ }
+        }
+      },800);
+    };
+    return rec;
+  }
+  $("lang").addEventListener("change",function(){
+    if(recognition && running){
+      wantRecognition=false;
+      try{ recognition.stop(); }catch(e){}
+      recognition=setupRecognition();
+      if(recognition){ wantRecognition=true; try{recognition.start();}catch(e){} }
+    }
+  });
+
+  /* ---------- start / stop ---------- */
+  function setRunningUI(){
+    toggleBtn.classList.toggle("live",running);
+    toggleLabel.textContent=running?"Stop":"Start listening";
+    $("monitorBtn").disabled=!running;
+    $("recBtn").disabled=!running;
+  }
+
+  function start(){
+    hideAlert();
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      showAlert("<b>No microphone access in this window.</b> Open this page in Chrome on your MacBook and press Start there — some app windows block the mic.");
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({
+      audio:{ echoCancellation:false, noiseSuppression:false, autoGainControl:false, channelCount:1 }
+    }).then(function(s){
+      stream=s;
+      audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+      source=audioCtx.createMediaStreamSource(stream);
+
+      rawAnalyser=audioCtx.createAnalyser();
+      filtAnalyser=audioCtx.createAnalyser();
+      rawAnalyser.fftSize=filtAnalyser.fftSize=+$("fft").value;
+      rawAnalyser.smoothingTimeConstant=filtAnalyser.smoothingTimeConstant=0.55;
+      rawAnalyser.minDecibels=filtAnalyser.minDecibels=-95;
+      rawAnalyser.maxDecibels=filtAnalyser.maxDecibels=-18;
+
+      highpass=audioCtx.createBiquadFilter(); highpass.type="highpass"; highpass.Q.value=0.9;
+      lowpass=audioCtx.createBiquadFilter(); lowpass.type="lowpass"; lowpass.Q.value=0.9;
+      gainNode=audioCtx.createGain();
+      gateNode=audioCtx.createGain(); gateNode.gain.value=1;
+      monitorGain=audioCtx.createGain(); monitorGain.gain.value=0;
+
+      source.connect(rawAnalyser);
+      source.connect(highpass);
+      highpass.connect(lowpass);
+      lowpass.connect(gainNode);
+      gainNode.connect(gateNode);
+      gateNode.connect(filtAnalyser);
+      gateNode.connect(monitorGain);
+      monitorGain.connect(audioCtx.destination);
+      recDest=audioCtx.createMediaStreamDestination();
+      gateNode.connect(recDest);
+
+      running=true; startAt=Date.now();
+      applySettings(true);
+      setRunningUI();
+      statusEl.innerHTML="Listening · sample rate <b>"+audioCtx.sampleRate.toLocaleString()+" Hz</b> · raw capture, no browser noise-cancelling";
+      timer=setInterval(function(){ $("roTime").textContent=fmtClock((Date.now()-startAt)/1000); },500);
+      loop();
+
+      recognition=setupRecognition();
+      if(recognition){
+        wantRecognition=true;
+        try{ recognition.start(); }catch(e){}
+      }
+    }).catch(function(err){
+      if(err && (err.name==="NotAllowedError"||err.name==="SecurityError")){
+        showAlert("<b>Microphone permission denied.</b> Click the lock/mic icon in your browser's address bar, set Microphone to <b>Allow</b>, then press Start again. On your MacBook also check <b>System Settings → Privacy &amp; Security → Microphone</b> and make sure your browser is switched on. If you opened this inside an app that blocks the mic, open the page in Chrome instead.");
+      } else if(err && err.name==="NotFoundError"){
+        showAlert("<b>No microphone found.</b> Connect or enable a mic, then press Start again.");
+      } else {
+        showAlert("<b>Could not start the microphone</b> ("+escapeHtml(String(err&&err.name||err))+"). Try Chrome on your MacBook and allow mic access.");
+      }
+    });
+  }
+
+  function stop(){
+    running=false; wantRecognition=false;
+    clearTimeout(recognitionRestartTimer); recognitionActive=false;
+    if(recognition){ try{recognition.stop();}catch(e){} recognition=null; }
+    if(recorder && recorder.state!=="inactive") recorder.stop();
+    if(rafId) cancelAnimationFrame(rafId);
+    if(timer) clearInterval(timer);
+    if(stream) stream.getTracks().forEach(function(t){t.stop();});
+    if(audioCtx) audioCtx.close();
+    stream=null; audioCtx=null; rawAnalyser=null; filtAnalyser=null; monitoring=false;
+    $("monitorBtn").textContent="Hear filtered sound";
+    $("monitorBtn").classList.remove("on");
+    $("recBtn").textContent="Record filtered audio";
+    $("roLevel").innerHTML="— <small>dB</small>";
+    $("roGate").textContent="—"; $("roGate").className="v";
+    statusEl.innerHTML="Microphone off · transcript kept below";
+    setRunningUI();
+    renderTranscript("");
+    drawScope();
+  }
+
+  toggleBtn.addEventListener("click",function(){ running?stop():start(); });
+
+  /* ---------- monitor + record filtered ---------- */
+  $("monitorBtn").addEventListener("click",function(){
+    if(!audioCtx) return;
+    monitoring=!monitoring;
+    monitorGain.gain.setTargetAtTime(monitoring?0.9:0,audioCtx.currentTime,0.03);
+    this.textContent=monitoring?"Stop monitoring":"Hear filtered sound";
+    this.classList.toggle("on",monitoring);
+  });
+  $("recBtn").addEventListener("click",function(){
+    if(!audioCtx) return;
+    if(recorder && recorder.state==="recording"){ recorder.stop(); return; }
+    recChunks=[];
+    recorder=new MediaRecorder(recDest.stream);
+    recorder.ondataavailable=function(e){ if(e.data.size) recChunks.push(e.data); };
+    recorder.onstop=function(){
+      var blob=new Blob(recChunks,{type:recorder.mimeType||"audio/webm"});
+      var a=$("recDownload");
+      a.href=URL.createObjectURL(blob);
+      a.style.display="inline-flex";
+      $("recBtn").textContent="Record filtered audio";
+      $("recBtn").classList.remove("on");
+    };
+    recorder.start();
+    $("recDownload").style.display="none";
+    this.textContent="Stop recording";
+    this.classList.add("on");
+  });
+
+  /* ---------- init ---------- */
+  sizeCanvas();
+  applySettings(true);
+  renderTranscript("");
+  if(!(window.SpeechRecognition||window.webkitSpeechRecognition)){
+    statusEl.innerHTML="Microphone off · <b>note:</b> this browser has no live speech engine — Chrome on your MacBook does";
+  }
+})();
+</script>
+</body>
+</html>
