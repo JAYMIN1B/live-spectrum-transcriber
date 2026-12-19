@@ -49,3 +49,12 @@ Frequency filtering reduces fan rumble and hiss, but cannot fully remove student
 - Browser backup with restore button.
 - Simple conversation-style changes are recorded in `CHANGES.txt`.
 - Version 5 is preserved in `older-versions/version-5/`.
+
+
+## Version 7
+- Upload college PDF(s) in Questions & Answers; AI searches PDF text first.
+- Green answer = from uploaded PDF, with file/page source. Red answer = generated outside PDF.
+- PDF text chunks are saved in browser IndexedDB for reuse.
+- Live Captions uses the same normal text size as Live Transcript.
+- Transcript is grouped under big highlighted date headings, with time on each line.
+- Version 6 is preserved in `older-versions/version-6/`.

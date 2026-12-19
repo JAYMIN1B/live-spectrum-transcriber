@@ -1,5 +1,18 @@
 Live Spectrum Transcriber - simple changes
 
+Version 7
+We added college PDF answers.
+
+- Upload PDF option is added in Questions & Answers tab.
+- AI searches the uploaded PDF first.
+- If answer is found in PDF, answer text is green.
+- If answer is generated from outside PDF, answer text is red.
+- Live Captions text size now matches Live Transcript text size.
+- Transcription is grouped by date.
+- Date is big and highlighted only on top of each date group.
+- Time is shown with each line.
+- Version 6 was saved in older-versions/version-6 before this update.
+
 Version 6
 We made the dashboard more clear.
 

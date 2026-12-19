@@ -40,9 +40,17 @@
   .qa-card{background:color-mix(in srgb,var(--amber) 13%,var(--panel2));border:1px solid var(--amber);border-radius:14px;padding:15px;margin-bottom:12px}
   .autosave-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
   .autosave-status{color:var(--muted);font-size:14px}
-  .caption-stage{min-height:55vh;display:grid;place-items:center;text-align:center;padding:32px;border:1px solid var(--line);border-radius:18px;background:#050807}
-  .caption-text{max-width:1000px;font-size:clamp(34px,6vw,72px);font-weight:750;line-height:1.18;color:#f4fff9}
-  .caption-previous{max-width:900px;margin-bottom:22px;font-size:clamp(20px,3vw,34px);line-height:1.3;color:#8fae9c}
+  .caption-stage{min-height:55vh;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);font-size:17px;line-height:1.65}
+  .caption-text{font-size:17px;line-height:1.65;color:var(--text)}
+  .caption-previous{margin-bottom:12px;font-size:17px;line-height:1.65;color:var(--muted)}
+  .date-heading{font-size:24px;font-weight:800;color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--panel2));border:1px solid var(--accent);border-radius:12px;padding:10px 14px;margin:18px 0 14px}
+  .date-heading:first-child{margin-top:0}
+  .pdf-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
+  .pdf-status{color:var(--muted);font-size:14px}
+  .ai-answer.pdf-answer{color:#35e08a}
+  .ai-answer.outside-answer{color:#ff6b6b}
+  .ai-answer.pdf-answer b{color:#35e08a}
+  .ai-answer.outside-answer b{color:#ff6b6b}
   .settings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
   .setting-box{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:16px}
   @media(max-width:820px){.wrap{grid-template-columns:1fr}.sidebar{position:static}.tabs{grid-template-columns:repeat(2,1fr)}}
@@ -107,7 +115,7 @@
   .t-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .t-head h2{margin:0;flex:1}
   .t-meta{font:500 12.5px var(--mono);color:var(--muted);margin:6px 0 12px}
-  #transcript{background:var(--panel2);border:1px solid var(--line);border-radius:12px;min-height:340px;max-height:56vh;overflow:auto;padding:16px;font-size:17px;line-height:1.65}
+  #transcript,#combinedTranscript{background:var(--panel2);border:1px solid var(--line);border-radius:12px;min-height:340px;max-height:56vh;overflow:auto;padding:16px;font-size:17px;line-height:1.65}
   #transcript:empty::before{content:"Press Start listening and speak. Your words will appear here live, line by line, with the time each line started.";color:var(--muted);font-size:15px}
   .line{margin:0 0 12px}
   .line .ts{font:600 12px var(--mono);color:var(--accent);margin-right:9px;vertical-align:2px}
@@ -159,7 +167,7 @@
 <div class="wrap">
   <aside class="sidebar">
     <div class="brand">Live Spectrum<br><span>Transcriber</span></div>
-    <div class="brand-sub">Version 6 · Real-time AI captioning</div>
+    <div class="brand-sub">Version 7 · Real-time AI captioning</div>
     <nav class="tabs" aria-label="Dashboard tabs">
       <button class="tab active" type="button" data-tab="transcriptPanel">Live Transcript</button>
       <button class="tab" type="button" data-tab="qaPanel">Questions &amp; Answers</button>
@@ -312,6 +320,13 @@
     <section class="card panel" id="qaPanel">
       <h2>Questions &amp; Answers</h2>
       <p class="sub">Only detected highlighted questions and their English AI answers appear here.</p>
+      <div class="pdf-bar">
+        <input id="pdfUpload" type="file" accept="application/pdf,.pdf" multiple hidden>
+        <button class="ghost" id="uploadPdfBtn" type="button">Upload PDF</button>
+        <button class="ghost" id="clearPdfBtn" type="button" style="display:none">Remove PDF</button>
+        <span class="pdf-status" id="pdfStatus">No PDF uploaded. AI will answer normally.</span>
+      </div>
+      <p class="note">Green answer = found from uploaded PDF. Red answer = generated from outside the PDF.</p>
       <div id="qaList"><p class="note">No questions detected yet.</p></div>
     </section>
 
@@ -328,7 +343,7 @@
 
     <section class="card panel" id="captionsPanel">
       <h2>Live Captions</h2>
-      <p class="sub">Big captions that keep writing continuously as speech is heard.</p>
+      <p class="sub">Captions keep writing continuously in the same normal text size as Live Transcript.</p>
       <div class="caption-stage">
         <div>
           <div class="caption-previous" id="captionPrevious"></div>
@@ -343,7 +358,7 @@
       <div class="settings-grid">
         <div class="setting-box"><h3>Speech &amp; spectrum</h3><div id="settingsControls"></div></div>
         <div class="setting-box"><h3>Local auto-save</h3><p class="note">Choose a text file in the Live Transcript tab once. After that, transcript lines, questions, and AI answers save into that local file live.</p></div>
-        <div class="setting-box"><h3>AI answers</h3><p class="note">Version 6 uses Chrome built-in Gemini Nano first, without an API key. Your Gemini API key is only a fallback and stays only in this browser.</p><p class="note" id="nanoStatus">Checking Chrome Gemini Nano…</p><div id="settingsAiControls"><button class="ghost" id="enableNanoBtn" type="button">Download / Enable Gemini Nano</button> </div></div>
+        <div class="setting-box"><h3>AI answers</h3><p class="note">Version 7 uses Chrome built-in Gemini Nano first, without an API key. Your Gemini API key is only a fallback and stays only in this browser.</p><p class="note" id="nanoStatus">Checking Chrome Gemini Nano…</p><div id="settingsAiControls"><button class="ghost" id="enableNanoBtn" type="button">Download / Enable Gemini Nano</button> </div></div>
       </div>
     </section>
   </div>
@@ -735,21 +750,27 @@
     if(aiSettings.style==="custom" && aiSettings.customPrompt.trim()) return aiSettings.customPrompt.trim()+" Answer in English with a complete answer.";
     return "Answer in easy, simple English that a student can understand quickly. Use 3-5 complete sentences.";
   }
-  function buildPrompt(index,question){
+  function buildPrompt(index,question,pdfChunks){
     var context=lines.slice(Math.max(0,index-2),index).map(function(l){return l.text;}).join("\n");
+    if(pdfChunks && pdfChunks.length){
+      var excerpts=pdfChunks.map(function(chunk,i){
+        return "[PDF excerpt "+(i+1)+" | "+chunk.file+" | page "+chunk.page+"]\n"+chunk.text;
+      }).join("\n\n");
+      return answerInstruction()+"\n\nAnswer ONLY from the uploaded PDF excerpts below. Do not use outside knowledge. If the excerpts do not contain the answer, reply exactly: NOT_FOUND_IN_PDF\n\nTeacher question:\n"+question+"\n\nUploaded PDF excerpts:\n"+excerpts;
+    }
     return answerInstruction()+"\n\nThe teacher may speak Hindi, English, or mixed Hindi-English. Understand the question and answer only the question. Use the context only if it helps. Never stop after one word.\n\nContext:\n"+(context||"(none)")+"\n\nQuestion:\n"+question;
   }
   function isUsableAnswer(answer){
     var clean=(answer||"").trim();
     return clean.length>=25 && clean.split(/\s+/).filter(Boolean).length>=5;
   }
-  function answerWithNano(index,question,line){
+  function answerWithNano(index,question,line,promptOverride){
     return createNanoSession().then(function(baseSession){
       var sessionPromise=(baseSession && typeof baseSession.clone==="function")
         ? baseSession.clone().catch(function(){return baseSession;})
         : Promise.resolve(baseSession);
       return sessionPromise.then(function(session){
-        var prompt=buildPrompt(index,question);
+        var prompt=promptOverride||buildPrompt(index,question);
         var streamed="";
         function finish(answer){
           if(session!==baseSession && session && typeof session.destroy==="function"){
@@ -757,7 +778,7 @@
           }
           return (answer||"").trim();
         }
-        if(session && typeof session.promptStreaming==="function"){
+        if(!promptOverride && session && typeof session.promptStreaming==="function"){
           var stream=session.promptStreaming(prompt);
           var iterator=stream[Symbol.asyncIterator]();
           function readNext(){
@@ -780,8 +801,9 @@
       });
     }).then(function(answer){
       if(isUsableAnswer(answer)) return answer;
+      if((answer||"").trim()==="NOT_FOUND_IN_PDF") return "NOT_FOUND_IN_PDF";
       return createNanoSession().then(function(session){
-        return session.prompt(buildPrompt(index,question)+"\n\nYour previous answer was incomplete. Give the full answer now in complete sentences.");
+        return session.prompt((promptOverride||buildPrompt(index,question))+"\n\nYour previous answer was incomplete. Give the full answer now in complete sentences.");
       }).then(function(retryAnswer){
         retryAnswer=(retryAnswer||"").trim();
         if(!isUsableAnswer(retryAnswer)) throw new Error("Gemini Nano returned an incomplete answer.");
@@ -789,9 +811,9 @@
       });
     });
   }
-  function answerWithGeminiApi(index,question,attempt){
+  function answerWithGeminiApi(index,question,attempt,promptOverride){
     if(!aiSettings.apiKey) return Promise.reject(new Error("Add your Gemini API key in AI settings to use the API fallback."));
-    var prompt=buildPrompt(index,question)+(attempt?"\n\nYour previous answer was incomplete. Give the full answer now in complete sentences.":"");
+    var prompt=(promptOverride||buildPrompt(index,question))+(attempt?"\n\nYour previous answer was incomplete. Give the full answer now in complete sentences.":"");
     var maxTokens=aiSettings.style==="detailed"?900:(aiSettings.style==="short"?220:(aiSettings.style==="custom"?500:420));
     if(attempt) maxTokens=Math.max(maxTokens,500);
     return fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",{
@@ -809,8 +831,9 @@
     }).then(function(data){
       var parts=data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
       var answer=parts ? parts.map(function(part){return part.text||"";}).join("").trim() : "";
+      if(answer==="NOT_FOUND_IN_PDF") return answer;
       if(isUsableAnswer(answer)) return answer;
-      if(!attempt) return answerWithGeminiApi(index,question,1);
+      if(!attempt) return answerWithGeminiApi(index,question,1,promptOverride);
       throw new Error("Gemini API returned an incomplete answer.");
     });
   }
@@ -819,9 +842,121 @@
       if(other.aiState==="duplicate" && normalizedQuestion(other.text)===key){
         other.answer="Already answered above. "+answer;
         other.answerSource=source||"Previous answer";
+        var original=lines.find(function(l){return normalizedQuestion(l.text)===key && l.aiState==="done";});
+        if(original){ other.answerKind=original.answerKind; other.pdfSource=original.pdfSource; }
       }
     });
   }
+  /* ---------- uploaded college PDF search ---------- */
+  var pdfChunks=[];
+  var pdfFiles=[];
+  var PDF_STOP_WORDS={what:1,why:1,how:1,when:1,where:1,which:1,who:1,whom:1,whose:1,can:1,could:1,would:1,should:1,the:1,and:1,for:1,with:1,from:1,that:1,this:1,are:1,was:1,were:1,does:1,did:1,will:1,shall:1,may:1,might:1,have:1,has:1,had:1,explain:1,define:1,describe:1,tell:1,please:1,students:1,student:1,class:1,everyone:1,kya:1,kyun:1,kaise:1,kab:1,kahan:1,kaun:1,hai:1,hain:1,hota:1,hoti:1};
+  function pdfTokens(text){
+    return (text||"").toLowerCase().match(/[\p{L}\p{N}]{3,}/gu)?.filter(function(token){return !PDF_STOP_WORDS[token];}) || [];
+  }
+  function searchPdf(question){
+    if(!pdfChunks.length) return [];
+    var queryTokens=[...new Set(pdfTokens(question))];
+    if(!queryTokens.length) return [];
+    var phrase=question.toLowerCase().replace(/[?？]/g,"").trim();
+    var scored=pdfChunks.map(function(chunk){
+      var lower=chunk.lower || chunk.text.toLowerCase();
+      var hits=0;
+      queryTokens.forEach(function(token){ if(lower.indexOf(token)>=0) hits++; });
+      var score=hits/queryTokens.length;
+      if(phrase.length>8 && lower.indexOf(phrase)>=0) score+=1;
+      return {chunk:chunk,hits:hits,score:score};
+    }).filter(function(item){
+      return item.score>=1 || item.hits>=2 || (queryTokens.length===1 && item.hits===1) || item.score>=0.45;
+    }).sort(function(a,b){return b.score-a.score || b.hits-a.hits;});
+    return scored.slice(0,4).map(function(item){return item.chunk;});
+  }
+  function updatePdfUi(message){
+    var status=$("pdfStatus");
+    if(status){
+      status.textContent=message || (pdfChunks.length
+        ? "PDF ready: "+pdfFiles.join(", ")+" · "+pdfChunks.length+" searchable parts. AI searches PDF first."
+        : "No PDF uploaded. AI will answer normally.");
+    }
+    var clearBtn=$("clearPdfBtn");
+    if(clearBtn) clearBtn.style.display=pdfChunks.length?"":"none";
+  }
+  function splitPdfText(file,page,text){
+    var clean=(text||"").replace(/\s+/g," ").trim();
+    var chunks=[];
+    for(var start=0;start<clean.length;start+=750){
+      var part=clean.slice(start,start+950).trim();
+      if(part.length>40) chunks.push({file:file,page:page,text:part,lower:part.toLowerCase()});
+      if(start+950>=clean.length) break;
+    }
+    return chunks;
+  }
+  function savePdfChunks(){
+    return idbValue("pdf","readwrite",{files:pdfFiles,chunks:pdfChunks}).catch(function(){});
+  }
+  function loadPdfChunks(){
+    return idbValue("pdf","readonly").then(function(saved){
+      if(saved && Array.isArray(saved.chunks) && saved.chunks.length){
+        pdfChunks=saved.chunks;
+        pdfFiles=Array.isArray(saved.files)?saved.files:[];
+        updatePdfUi();
+      }
+    }).catch(function(){});
+  }
+  function extractPdfFile(file){
+    return file.arrayBuffer().then(function(buffer){
+      return import("https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.mjs").then(function(pdfjs){
+        pdfjs.GlobalWorkerOptions.workerSrc="https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs";
+        return pdfjs.getDocument({data:new Uint8Array(buffer)}).promise;
+      });
+    }).then(function(pdf){
+      var chunks=[];
+      var chain=Promise.resolve();
+      for(var pageNumber=1;pageNumber<=pdf.numPages;pageNumber++){
+        (function(pageNumber){
+          chain=chain.then(function(){
+            updatePdfUi("Reading "+file.name+" · page "+pageNumber+" of "+pdf.numPages+"…");
+            return pdf.getPage(pageNumber).then(function(page){return page.getTextContent();}).then(function(content){
+              var text=content.items.map(function(item){return item.str+(item.hasEOL?"\n":" ");}).join("");
+              chunks=chunks.concat(splitPdfText(file.name,pageNumber,text));
+            });
+          });
+        })(pageNumber);
+      }
+      return chain.then(function(){return chunks;});
+    });
+  }
+  $("uploadPdfBtn").addEventListener("click",function(){ $("pdfUpload").click(); });
+  $("pdfUpload").addEventListener("change",function(event){
+    var files=Array.from(event.target.files||[]);
+    if(!files.length) return;
+    updatePdfUi("Reading PDF…");
+    var allChunks=[];
+    var names=[];
+    files.reduce(function(chain,file){
+      return chain.then(function(){
+        return extractPdfFile(file).then(function(chunks){
+          if(chunks.length){ names.push(file.name); allChunks=allChunks.concat(chunks); }
+        });
+      });
+    },Promise.resolve()).then(function(){
+      if(!allChunks.length){
+        updatePdfUi("No readable text found in that PDF. It may be scanned images and needs OCR.");
+        return;
+      }
+      pdfChunks=allChunks;
+      pdfFiles=names;
+      updatePdfUi();
+      return savePdfChunks();
+    }).catch(function(err){
+      updatePdfUi("Could not read PDF: "+(err && err.message ? err.message : "please try another PDF."));
+    }).then(function(){ event.target.value=""; });
+  });
+  $("clearPdfBtn").addEventListener("click",function(){
+    pdfChunks=[]; pdfFiles=[]; updatePdfUi();
+    idbValue("pdf","readwrite",{files:[],chunks:[]}).catch(function(){});
+  });
+
   function answerQuestion(index){
     var line=lines[index];
     var question=line ? extractQuestion(line.text) : "";
@@ -832,6 +967,8 @@
       if(normalizedQuestion(previous.text)===key && (previous.aiState==="done" || previous.aiState==="loading")){
         line.aiState="duplicate";
         line.answerSource="Previous answer";
+        line.answerKind=previous.answerKind;
+        line.pdfSource=previous.pdfSource;
         line.answer=previous.aiState==="done"
           ? "Already answered above. "+previous.answer
           : "Already asked above. Waiting for that answer…";
@@ -842,29 +979,56 @@
     line.aiState="loading";
     line.answer="Thinking…";
     line.answerSource="";
+    line.answerKind="";
+    line.pdfSource="";
     renderTranscript("");
-    var useApiFirst=aiSettings.provider==="api" || (aiSettings.provider==="auto" && needsApiForLanguage(question) && !!aiSettings.apiKey);
-    var work;
-    if(useApiFirst){
-      line.answerSource="Gemini API";
-      work=answerWithGeminiApi(index,question,0);
-    }else if(aiSettings.provider==="nano"){
-      line.answerSource="Gemini Nano";
-      work=answerWithNano(index,question,line);
-    }else if(nanoState==="available" || nanoSession){
-      line.answerSource="Gemini Nano";
-      work=answerWithNano(index,question,line).catch(function(nanoError){
-        if(!aiSettings.apiKey) throw nanoError;
-        line.answer="Gemini Nano failed. Trying Gemini API fallback…";
+    var matchedPdfChunks=searchPdf(question);
+    function runAi(promptOverride){
+      var useApiFirst=aiSettings.provider==="api" || (aiSettings.provider==="auto" && needsApiForLanguage(question) && !!aiSettings.apiKey);
+      if(useApiFirst){
         line.answerSource="Gemini API";
-        renderTranscript("");
-        return answerWithGeminiApi(index,question,0);
+        return answerWithGeminiApi(index,question,0,promptOverride);
+      }
+      if(aiSettings.provider==="nano"){
+        line.answerSource="Gemini Nano";
+        return answerWithNano(index,question,line,promptOverride);
+      }
+      if(nanoState==="available" || nanoSession){
+        line.answerSource="Gemini Nano";
+        return answerWithNano(index,question,line,promptOverride).catch(function(nanoError){
+          if(!aiSettings.apiKey) throw nanoError;
+          line.answer="Gemini Nano failed. Trying Gemini API fallback…";
+          line.answerSource="Gemini API";
+          renderTranscript("");
+          return answerWithGeminiApi(index,question,0,promptOverride);
+        });
+      }
+      if(aiSettings.apiKey){
+        line.answerSource="Gemini API";
+        return answerWithGeminiApi(index,question,0,promptOverride);
+      }
+      return Promise.reject(new Error("Gemini Nano is not ready. Open Settings and press Download / Enable Gemini Nano, or add a Gemini API fallback key."));
+    }
+    var work;
+    if(matchedPdfChunks.length){
+      line.answer="Searching uploaded PDF first…";
+      line.answerKind="pdf";
+      line.pdfSource=matchedPdfChunks.map(function(chunk){return chunk.file+" page "+chunk.page;}).filter(function(v,i,a){return a.indexOf(v)===i;}).join(", ");
+      renderTranscript("");
+      work=runAi(buildPrompt(index,question,matchedPdfChunks)).then(function(answer){
+        if((answer||"").trim()==="NOT_FOUND_IN_PDF"){
+          line.answerKind="outside";
+          line.pdfSource="";
+          line.answer="Not found in uploaded PDF. Generating outside answer…";
+          renderTranscript("");
+          return runAi(null);
+        }
+        line.answerKind="pdf";
+        return answer;
       });
-    }else if(aiSettings.apiKey){
-      line.answerSource="Gemini API";
-      work=answerWithGeminiApi(index,question,0);
     }else{
-      work=Promise.reject(new Error("Gemini Nano is not ready. Open Settings and press Download / Enable Gemini Nano, or add a Gemini API fallback key."));
+      line.answerKind=pdfChunks.length?"outside":"";
+      work=runAi(null);
     }
     work.then(function(answer){
       line.aiState="done";
@@ -919,19 +1083,45 @@
   checkNanoAvailability();
 
   /* ---------- transcript ---------- */
+  function lineDate(line){ return line && line.at ? new Date(line.at) : new Date(); }
+  function dateKey(line){
+    var d=lineDate(line);
+    return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  }
+  function dateHeading(line){
+    return lineDate(line).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});
+  }
+  function lineTime(line){
+    if(line && line.at) return new Date(line.at).toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"});
+    return fmtClock(line ? line.t : 0);
+  }
+  function answerHtml(line){
+    if(!line.answer) return "";
+    var kindClass=line.answerKind==="pdf" ? " pdf-answer" : (line.answerKind==="outside" ? " outside-answer" : "");
+    var label=line.answerKind==="pdf"
+      ? "AI answer from PDF"+(line.pdfSource?" ("+escapeHtml(line.pdfSource)+")":"")
+      : (line.answerKind==="outside" ? "AI answer outside PDF" : "AI answer"+(line.answerSource?" ("+escapeHtml(line.answerSource)+")":""));
+    return '<div class="ai-answer'+kindClass+(line.aiState==="error"?' error':'')+'"><b>'+label+':</b> '+escapeHtml(line.answer)+'</div>';
+  }
   function renderTranscript(interim){
     var plainHtml="";
     var combinedHtml="";
+    var lastPlainDate="";
+    var lastCombinedDate="";
     lines.forEach(function(l){
+      var key=dateKey(l);
+      if(key!==lastPlainDate){ plainHtml+='<div class="date-heading">'+escapeHtml(dateHeading(l))+'</div>'; lastPlainDate=key; }
+      if(key!==lastCombinedDate){ combinedHtml+='<div class="date-heading">'+escapeHtml(dateHeading(l))+'</div>'; lastCombinedDate=key; }
       var question=isQuestion(l.text);
-      plainHtml+='<div class="line"><span class="ts">'+fmtClock(l.t)+'</span>'+escapeHtml(l.text)+'</div>';
-      combinedHtml+='<div class="line'+(question?' question':'')+'"><span class="ts">'+fmtClock(l.t)+'</span>'+(question?'<span class="q-badge">Question</span>':'')+escapeHtml(l.text);
-      if(question && l.answer){
-        combinedHtml+='<div class="ai-answer'+(l.aiState==="error"?' error':'')+'"><b>AI answer'+(l.answerSource?' ('+escapeHtml(l.answerSource)+')':'')+':</b> '+escapeHtml(l.answer)+'</div>';
-      }
+      plainHtml+='<div class="line"><span class="ts">'+lineTime(l)+'</span>'+escapeHtml(l.text)+'</div>';
+      combinedHtml+='<div class="line'+(question?' question':'')+'"><span class="ts">'+lineTime(l)+'</span>'+(question?'<span class="q-badge">Question</span>':'')+escapeHtml(l.text);
+      if(question) combinedHtml+=answerHtml(l);
       combinedHtml+='</div>';
     });
     if(interim){
+      var today={at:Date.now()};
+      if(dateKey(today)!==lastPlainDate) plainHtml+='<div class="date-heading">'+escapeHtml(dateHeading(today))+'</div>';
+      if(dateKey(today)!==lastCombinedDate) combinedHtml+='<div class="date-heading">'+escapeHtml(dateHeading(today))+'</div>';
       var interimQuestion=isQuestion(interim);
       plainHtml+='<div class="line" id="interim">'+escapeHtml(interim)+'</div>';
       combinedHtml+='<div class="line'+(interimQuestion?' question':'')+'" id="combinedInterim">'+(interimQuestion?'<span class="q-badge">Question</span>':'')+escapeHtml(interim)+'</div>';
@@ -939,9 +1129,14 @@
     transcriptEl.innerHTML=plainHtml;
     $("combinedTranscript").innerHTML=combinedHtml;
     var qa=lines.filter(function(l){return isQuestion(l.text);});
-    $("qaList").innerHTML=qa.length?qa.map(function(l){
-      return '<div class="qa-card"><span class="ts">'+fmtClock(l.t)+'</span><span class="q-badge">Question</span>'+escapeHtml(l.text)+(l.answer?'<div class="ai-answer'+(l.aiState==="error"?' error':'')+'"><b>AI answer'+(l.answerSource?' ('+escapeHtml(l.answerSource)+')':'')+':</b> '+escapeHtml(l.answer)+'</div>':'<div class="ai-answer">Waiting for answer…</div>')+'</div>';
-    }).join(""):'<p class="note">No questions detected yet.</p>';
+    var qaHtml="";
+    var lastQaDate="";
+    qa.forEach(function(l){
+      var key=dateKey(l);
+      if(key!==lastQaDate){ qaHtml+='<div class="date-heading">'+escapeHtml(dateHeading(l))+'</div>'; lastQaDate=key; }
+      qaHtml+='<div class="qa-card"><span class="ts">'+lineTime(l)+'</span><span class="q-badge">Question</span>'+escapeHtml(l.text)+(l.answer?answerHtml(l):'<div class="ai-answer">Waiting for answer…</div>')+'</div>';
+    });
+    $("qaList").innerHTML=qa.length?qaHtml:'<p class="note">No questions detected yet.</p>';
     var previousCaption=lines.length>1 ? lines[lines.length-2].text : "";
     var currentCaption=interim || (lines.length ? lines[lines.length-1].text : "Press Start listening");
     if(interim && lines.length) previousCaption=lines[lines.length-1].text;
@@ -964,7 +1159,7 @@
       var text=clone.textContent.trim();
       if(text){
         var old=lines[i]||{};
-        next.push({t:old.t||0,text:text,answer:old.answer,aiState:old.aiState,answerSource:old.answerSource});
+        next.push({t:old.t||0,at:old.at||Date.now(),text:text,answer:old.answer,aiState:old.aiState,answerSource:old.answerSource,answerKind:old.answerKind,pdfSource:old.pdfSource});
       }
     });
     if(next.length) lines=next;
@@ -974,11 +1169,20 @@
   transcriptEl.setAttribute("spellcheck","false");
 
   function plainText(){
-    return lines.map(function(l){
-      var out="["+fmtClock(l.t)+"] "+(isQuestion(l.text)?"[Question] ":"")+l.text;
-      if(l.answer && (l.aiState==="done" || l.aiState==="duplicate")) out+="\nAI answer"+(l.answerSource?" ("+l.answerSource+")":"")+": "+l.answer;
-      return out;
-    }).join("\n\n");
+    var out=[];
+    var lastDate="";
+    lines.forEach(function(l){
+      var key=dateKey(l);
+      if(key!==lastDate){ out.push(dateHeading(l)); lastDate=key; }
+      var line="["+lineTime(l)+"] "+(isQuestion(l.text)?"[Question] ":"")+l.text;
+      if(l.answer && (l.aiState==="done" || l.aiState==="duplicate")){
+        var label=l.answerKind==="pdf" ? "AI answer from PDF"+(l.pdfSource?" ("+l.pdfSource+")":"")
+          : (l.answerKind==="outside" ? "AI answer outside PDF" : "AI answer"+(l.answerSource?" ("+l.answerSource+")":""));
+        line+="\n"+label+": "+l.answer;
+      }
+      out.push(line);
+    });
+    return out.join("\n\n");
   }
   /* ---------- live local file auto-save ---------- */
   var BROWSER_BACKUP_KEY="live-spectrum-transcriber-browser-backup-v6";
@@ -991,13 +1195,16 @@
   function setAutosaveStatus(text){ var el=$("autosaveStatus"); if(el) el.textContent=text; }
   function autosaveText(){
     var body=plainText();
-    return "Live Spectrum Transcriber\nVersion 6\nSaved automatically from Chrome\n\n"+(body||"No transcript yet.")+"\n";
+    return "Live Spectrum Transcriber\nVersion 7\nSaved automatically from Chrome\n\n"+(body||"No transcript yet.")+"\n";
   }
   function openAutosaveDb(){
     return new Promise(function(resolve,reject){
       if(!window.indexedDB){ reject(new Error("IndexedDB is not available.")); return; }
-      var request=indexedDB.open("live-spectrum-transcriber",1);
-      request.onupgradeneeded=function(){ request.result.createObjectStore("handles"); };
+      var request=indexedDB.open("live-spectrum-transcriber",2);
+      request.onupgradeneeded=function(){
+        if(!request.result.objectStoreNames.contains("handles")) request.result.createObjectStore("handles");
+        if(!request.result.objectStoreNames.contains("pdf")) request.result.createObjectStore("pdf");
+      };
       request.onsuccess=function(){ resolve(request.result); };
       request.onerror=function(){ reject(request.error); };
     });
@@ -1008,6 +1215,18 @@
         var tx=db.transaction("handles",mode);
         var store=tx.objectStore("handles");
         var request=mode==="readwrite" ? store.put(value,"autosaveFile") : store.get("autosaveFile");
+        request.onsuccess=function(){ resolve(request.result); };
+        request.onerror=function(){ reject(request.error); };
+        tx.oncomplete=function(){ db.close(); };
+      });
+    });
+  }
+  function idbValue(storeName,mode,value){
+    return openAutosaveDb().then(function(db){
+      return new Promise(function(resolve,reject){
+        var tx=db.transaction(storeName,mode);
+        var store=tx.objectStore(storeName);
+        var request=mode==="readwrite" ? store.put(value,"data") : store.get("data");
         request.onsuccess=function(){ resolve(request.result); };
         request.onerror=function(){ reject(request.error); };
         tx.oncomplete=function(){ db.close(); };
@@ -1103,6 +1322,7 @@
       }
     }catch(e){}
   });
+  loadPdfChunks();
   (function loadAutosaveHandle(){
     try{
       var backup=JSON.parse(localStorage.getItem(BROWSER_BACKUP_KEY)||"[]");
@@ -1169,7 +1389,7 @@
         if(r.isFinal){
           var text=r[0].transcript.trim();
           if(text){
-            lines.push({t:(Date.now()-startAt)/1000,text:text});
+            lines.push({t:(Date.now()-startAt)/1000,at:Date.now(),text:text});
             if(aiSettings.auto && isQuestion(text)) answerQuestion(lines.length-1);
           }
         } else interim+=r[0].transcript;
